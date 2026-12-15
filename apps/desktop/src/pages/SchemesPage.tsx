@@ -220,7 +220,6 @@ export function SchemesPage() {
         }
       />
       <OutputDialog projectId={projectId} target={output} onClose={() => setOutput(null)} />
-      <OutputDialog projectId={projectId} target={output} onClose={() => setOutput(null)} />
       <RenameSchemeModal scheme={renaming} projectId={projectId} onClose={() => setRenaming(null)} />
       <SwitchFlow
         projectId={projectId}

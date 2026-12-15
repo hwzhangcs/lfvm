@@ -50,6 +50,8 @@ interface Props {
   run: (fingerprint: string, requestId: string, task: string, ch: Channel<ProgressEvent>) => Promise<OperationResult>;
   onClose: () => void;
   confirmText?: string;
+  /** 允许在工作区无文件变动时仍确认提交（如切换到与当前目录一致的方案）。 */
+  allowNoChanges?: boolean;
   /** 影响清单上方的附加说明。 */
   intro?: ReactNode;
 }
@@ -58,7 +60,17 @@ interface Props {
  * 会写入或删除文件的操作在执行前显示影响范围并要求确认；执行中显示进度、可取消；
  * 结果以四种状态之一显示（SRS 3.3.5.2 第 3、4 步）。
  */
-export function ImpactDialog({ open, projectId, title, plan, run, onClose, confirmText, intro }: Props) {
+export function ImpactDialog({
+  open,
+  projectId,
+  title,
+  plan,
+  run,
+  onClose,
+  confirmText,
+  allowNoChanges,
+  intro,
+}: Props) {
   const { message } = App.useApp();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -139,7 +151,7 @@ export function ImpactDialog({ open, projectId, title, plan, run, onClose, confi
   ];
 
   const busy = planTask.running || runTask.running;
-  const blocked = !impact || impact.conflicts.length > 0 || changes === 0;
+  const blocked = !impact || impact.conflicts.length > 0 || (!allowNoChanges && changes === 0);
 
   return (
     <Modal

@@ -11,16 +11,18 @@ export function IncompleteBanner({ projectId, incomplete }: { projectId: string;
   const { modal, message } = App.useApp();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const [retrying, setRetrying] = useState(false);
+  const [retryOpId, setRetryOpId] = useState<string | null>(null);
   const op = useQuery({
     queryKey: queryKeys.incomplete(projectId),
     queryFn: () => api.openIncomplete(projectId),
     enabled: inDesktop && incomplete,
   });
   const o = op.data;
-  if (!incomplete || !o) return null;
+  const showBanner = incomplete && !!o;
+  if (!showBanner && retryOpId === null) return null;
 
-  const keep = () =>
+  const keep = () => {
+    if (!o) return;
     modal.confirm({
       title: t.ops.keepConfirm,
       content: t.ops.keepConfirmDesc,
@@ -37,43 +39,54 @@ export function IncompleteBanner({ projectId, incomplete }: { projectId: string;
         }
       },
     });
+  };
 
   return (
     <>
-      <Alert
-        type="warning"
-        showIcon
-        style={{ marginBottom: 16 }}
-        title={t.ops.incompleteTitle}
-        description={t.ops.incompleteDesc(o.target_label)}
-        action={
-          <Space direction="vertical">
-            <Button
-              size="small"
-              block
-              onClick={() =>
-                navigate({ to: "/projects/$projectId/backups", params: { projectId }, search: { op: o.operation_id } })
-              }
-            >
-              {t.ops.viewDetail}
-            </Button>
-            <Button size="small" block type="primary" onClick={() => setRetrying(true)}>
-              {t.ops.retry}
-            </Button>
-            <Button size="small" block onClick={keep}>
-              {t.ops.keepCurrent}
-            </Button>
-          </Space>
-        }
-      />
-      <ImpactDialog
-        open={retrying}
-        projectId={projectId}
-        title={t.restoreVersion.retryTitle}
-        plan={(task, ch) => api.planRetry(projectId, o.operation_id, task, ch)}
-        run={(fp, rid, task, ch) => api.retryOperation(projectId, rid, o.operation_id, fp, task, ch)}
-        onClose={() => setRetrying(false)}
-      />
+      {showBanner && (
+        <div style={{ padding: "16px 28px 0" }}>
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 16 }}
+            title={t.ops.incompleteTitle}
+            description={t.ops.incompleteDesc(o.target_label)}
+            action={
+              <Space direction="vertical">
+                <Button
+                  size="small"
+                  block
+                  onClick={() =>
+                    navigate({
+                      to: "/projects/$projectId/backups",
+                      params: { projectId },
+                      search: { op: o.operation_id },
+                    })
+                  }
+                >
+                  {t.ops.viewDetail}
+                </Button>
+                <Button size="small" block type="primary" onClick={() => setRetryOpId(o.operation_id)}>
+                  {t.ops.retry}
+                </Button>
+                <Button size="small" block onClick={keep}>
+                  {t.ops.keepCurrent}
+                </Button>
+              </Space>
+            }
+          />
+        </div>
+      )}
+      {retryOpId !== null && (
+        <ImpactDialog
+          open
+          projectId={projectId}
+          title={t.restoreVersion.retryTitle}
+          plan={(task, ch) => api.planRetry(projectId, retryOpId, task, ch)}
+          run={(fp, rid, task, ch) => api.retryOperation(projectId, rid, retryOpId, fp, task, ch)}
+          onClose={() => setRetryOpId(null)}
+        />
+      )}
     </>
   );
 }

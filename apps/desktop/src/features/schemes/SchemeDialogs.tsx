@@ -232,6 +232,7 @@ export function SwitchFlow({
         projectId={projectId}
         title={t.schemes.switchTitle(label)}
         confirmText={t.schemes.confirmSwitch}
+        allowNoChanges
         intro={<Alert type="info" showIcon title={t.schemes.switchIntro(label)} />}
         plan={() => Promise.resolve(impact)}
         run={(fingerprint, requestId, task, ch) =>
