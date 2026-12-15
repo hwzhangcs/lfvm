@@ -1,6 +1,6 @@
 [package]
 name = "lfvm-tools"
-description = "LFVM 测试工具：生成性能数据集、性能测试、稳定性测试（SRS 第 5、6 章）"
+description = "LFVM 测试工具：功能验收演示、生成性能数据集、性能测试、稳定性测试"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,3 +10,4 @@ publish = false
 [dependencies]
 lfvm-core.workspace = true
 image.workspace = true
+tempfile.workspace = true
