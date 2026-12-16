@@ -1,18 +1,16 @@
 //! 只读格式扩展。解析器只收到校验后的字节，不接触项目目录、数据库或网络。
 mod catalog;
-mod docx;
 mod external;
 mod package;
 mod wasm;
-pub use external::PluginCandidate;
-pub use package::MAX_PACKAGE_BYTES;
-mod tsv;
 use crate::{
     compare::{DIFF_TIMEOUT, FileDiff, LineTag},
     content::{PreviewContent, read_object},
     store::ObjectStore,
 };
-pub use catalog::{Extract, PluginInfo};
+pub use catalog::PluginInfo;
+pub use external::PluginCandidate;
+pub use package::MAX_PACKAGE_BYTES;
 use serde::Serialize;
 use similar::{Algorithm, ChangeTag, capture_diff_slices_deadline};
 use std::time::Instant;
@@ -35,41 +33,14 @@ pub struct BlockChange {
     pub block: DocumentBlock,
 }
 
-pub(crate) struct Format {
-    id: &'static str,
-    name: &'static str,
-    extension: &'static str,
-    limit: u64,
-    default_enabled: bool,
-    extract: Extract,
-    examples: [&'static [u8]; 2],
-}
-pub(crate) enum Reader {
-    Builtin(&'static Format),
-    External(package::Package),
-}
-impl Reader {
-    fn extension(&self) -> &str {
-        match self {
-            Self::Builtin(p) => p.extension,
-            Self::External(p) => &p.info.extension,
-        }
-    }
-
+impl package::Package {
     fn load(&self, store: &ObjectStore, hash: &str) -> Result<Vec<DocumentBlock>, String> {
-        let limit = match self {
-            Self::Builtin(p) => p.limit,
-            Self::External(p) => p.info.max_bytes as u64,
-        };
-        let bytes = read_object(store, hash, limit).map_err(|e| e.message)?;
-        match self {
-            Self::Builtin(p) => (p.extract)(&bytes),
-            Self::External(p) => p.extract(&bytes),
-        }
+        let bytes = read_object(store, hash, self.info.max_bytes as u64).map_err(|e| e.message)?;
+        self.extract(&bytes)
     }
     pub fn preview(&self, store: &ObjectStore, hash: &str) -> PreviewContent {
         match self.load(store, hash) {
-            Ok(blocks) => PreviewContent::Document { format: self.extension().into(), blocks },
+            Ok(blocks) => PreviewContent::Document { format: self.info.extension.clone(), blocks },
             Err(reason) => PreviewContent::Unsupported { reason },
         }
     }
@@ -77,7 +48,7 @@ impl Reader {
         let load = |side: Option<&str>| side.map(|h| self.load(store, h)).transpose().map(Option::unwrap_or_default);
         let changes = load(a).and_then(|old| compare_blocks(&old, &load(b)?));
         match changes {
-            Ok(changes) => FileDiff::Document { format: self.extension().into(), changes, file_changed: a != b },
+            Ok(changes) => FileDiff::Document { format: self.info.extension.clone(), changes, file_changed: a != b },
             Err(reason) => FileDiff::Unsupported { reason },
         }
     }

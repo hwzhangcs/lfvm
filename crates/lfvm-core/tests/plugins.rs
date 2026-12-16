@@ -9,13 +9,22 @@ use lfvm_core::{
 };
 use std::fs;
 
+const DOCX: &[u8] = include_bytes!("../../../plugins/office/packages/docx-1.0.0.lfvm-plugin");
+const TSV: &[u8] = include_bytes!("../../../plugins/office/packages/tsv-1.0.0.lfvm-plugin");
+const INI: &[u8] = include_bytes!("../../../plugins/ini/packages/ini-1.0.0.lfvm-plugin");
+
 #[test]
 fn catalog_runs_local_examples_and_rejects_unknown_ids() {
     let temp = tempfile::tempdir().unwrap();
     let core = Core::open(temp.path()).unwrap();
+    assert!(core.list_format_plugins().unwrap().is_empty());
+    assert!(core.install_format_plugins(&[(DOCX, None), (TSV, None), (DOCX, None)]).is_err());
+    assert!(core.list_format_plugins().unwrap().is_empty());
+    core.install_format_plugins(&[(DOCX, None), (TSV, None), (INI, None)]).unwrap();
     let plugins = core.list_format_plugins().unwrap();
-    assert!(plugins.iter().any(|p| p.id == "lfvm.docx" && p.enabled));
-    assert!(plugins.iter().any(|p| p.id == "lfvm.tsv" && !p.enabled));
+    assert_eq!(plugins.len(), 3);
+    assert!(plugins.iter().any(|p| p.id == "office.docx" && p.enabled));
+    assert!(plugins.iter().any(|p| p.id == "office.tsv" && p.enabled));
     for p in plugins {
         let FileDiff::Document { format, changes, .. } = core.test_format_plugin(&p.id).unwrap() else { panic!() };
         assert_eq!(p.extension, format);
@@ -38,7 +47,7 @@ fn plugin_selection_survives_restart_and_changes_both_read_paths() {
     let mut versions = Vec::new();
     for n in ["80", "126"] {
         fs::write(work.join(name), format!("问卷\t\t{n}\r\n")).unwrap();
-        fs::write(work.join("报告.docx"), include_bytes!("../src/formats/examples/V1.docx")).unwrap();
+        fs::write(work.join("报告.docx"), include_bytes!("../../../plugins/office/examples/V1.docx")).unwrap();
         versions.push(
             core.save_version(
                 &SaveRequest { project_id: pid.clone(), request_id: new_id(), name: n.into(), note: String::new() },
@@ -53,8 +62,8 @@ fn plugin_selection_survives_restart_and_changes_both_read_paths() {
     let diff = |core: &Core, path: &str| core.diff_file(&pid, &versions[0], &versions[1], path).unwrap();
     assert!(matches!(preview(&core, name), PreviewContent::Text { .. }));
     assert!(matches!(diff(&core, name), FileDiff::Text { .. }));
-    core.set_format_plugin_enabled("lfvm.tsv", true).unwrap();
-    core.set_format_plugin_enabled("lfvm.docx", false).unwrap();
+    core.install_format_plugins(&[(DOCX, None), (TSV, None)]).unwrap();
+    core.set_format_plugin_enabled("office.docx", false).unwrap();
     drop(core);
     let core = Core::open(db).unwrap();
     let PreviewContent::Document { blocks, .. } = preview(&core, name) else { panic!() };
@@ -62,7 +71,7 @@ fn plugin_selection_survives_restart_and_changes_both_read_paths() {
     assert!(matches!(diff(&core, name), FileDiff::Document { .. }));
     assert!(matches!(preview(&core, "报告.docx"), PreviewContent::Unsupported { .. }));
     assert!(matches!(diff(&core, "报告.docx"), FileDiff::Unsupported { .. }));
-    core.set_format_plugin_enabled("lfvm.docx", true).unwrap();
+    core.set_format_plugin_enabled("office.docx", true).unwrap();
     assert!(matches!(preview(&core, "报告.docx"), PreviewContent::Document { .. }));
     assert!(!core.current_changes(&pid, &NoProgress).unwrap().has_changes);
 }

@@ -15,7 +15,7 @@ pub(super) fn extract(code: &[u8], bytes: &[u8]) -> Result<Vec<DocumentBlock>, S
         return Err("插件不得导入外部函数、内存或系统接口".into());
     }
     let limits = StoreLimitsBuilder::new()
-        .memory_size(16 * 1024 * 1024)
+        .memory_size(64 * 1024 * 1024)
         .memories(1)
         .tables(1)
         .table_elements(4096)
@@ -23,7 +23,7 @@ pub(super) fn extract(code: &[u8], bytes: &[u8]) -> Result<Vec<DocumentBlock>, S
         .build();
     let mut store = Store::new(&engine, limits);
     store.limiter(|s| s);
-    store.set_fuel(30_000_000).map_err(|_| FAILED)?;
+    store.set_fuel(120_000_000).map_err(|_| FAILED)?;
     let instance = Linker::new(&engine).instantiate_and_start(&mut store, &module).map_err(|_| FAILED)?;
     let memory = instance.get_memory(&store, "memory").ok_or(ABI)?;
     let alloc = instance.get_typed_func::<u32, u32>(&store, "alloc").map_err(|_| ABI)?;
@@ -74,7 +74,7 @@ mod tests {
     fn bounded_execution_and_no_imports() {
         assert_eq!(run(1, "i64.const 2").unwrap(), vec![]);
         assert_eq!(run(1, "(loop br 0) unreachable").unwrap_err(), FAILED);
-        assert_eq!(run(257, "i64.const 2").unwrap_err(), FAILED);
+        assert_eq!(run(1025, "i64.const 2").unwrap_err(), FAILED);
         let code = wat::parse_str(r#"(module (import "host" "func" (func)))"#).unwrap();
         assert!(extract(&code, b"").unwrap_err().contains("不得导入"));
     }

@@ -2,7 +2,7 @@
 
 ## 外部插件
 
-在插件仓库点「导入插件」，选择 .lfvm-plugin 包，核对清单和摘要后安装。使用插件卡片更新或卸载。支持离线 WebAssembly 解析器，详见[包格式、执行接口与示例工程](../plugins/README.md)。
+在插件仓库点「导入插件」，选择 1 到 8 个 .lfvm-plugin 包，核对清单和摘要后安装。使用插件卡片更新或卸载。支持离线 WebAssembly 解析器，详见[包格式、执行接口与示例工程](../plugins/README.md)。
 
 ## 使用插件仓库
 
@@ -10,10 +10,10 @@
 
 | 插件 ID | 默认状态 | 启用后 | 停用后 |
 | --- | --- | --- | --- |
-| lfvm.docx | 启用 | 标题、段落和普通表格行 | 文件级变化 |
-| lfvm.tsv | 停用 | 每行一块，按制表符分格 | 通用文本预览和逐行比较 |
+| office.docx | 导入后启用 | 标题、段落和普通表格行 | 文件级变化 |
+| office.tsv | 导入后启用 | 每行一块，按制表符分格 | 通用文本预览和逐行比较 |
 
-TSV 使用既有文本解码，保留空单元格，不处理引号、转义或多行字段。最多 10 MiB、5000 行、每行 128 列、总计 20000 格。
+TSV 支持 UTF-8 和带 BOM 的 UTF-16，保留空单元格，不处理引号、转义或多行字段。最多 10 MiB、5000 行、每行 128 列、总计 20000 格。
 
 ## 桌面接口
 
@@ -24,7 +24,8 @@ import { api, type FormatPluginAPI } from "../api"
 
 async function inspect(client: FormatPluginAPI = api) {
   const plugins = await client.listFormatPlugins()
-  const sample = await client.testFormatPlugin("lfvm.docx")
+  if (!plugins.length) return plugins
+  const sample = await client.testFormatPlugin(plugins[0].id)
   if (sample.kind === "document") console.table(sample.changes)
   return plugins
 }
@@ -32,30 +33,28 @@ async function inspect(client: FormatPluginAPI = api) {
 
 | TypeScript | Tauri 命令 | 结果 |
 | --- | --- | --- |
+| pickFormatPlugins() | pick_format_plugins | 多选插件包，返回 PluginCandidate[]，取消时为空 |
+| installFormatPlugins(digests) | install_format_plugins | 按选择顺序传入完整包摘要，成功后返回 PluginInfo[] |
 | pickFormatPlugin() | pick_format_plugin | 弹出文件选择器，返回 PluginCandidate 或 null |
 | installFormatPlugin(sha256) | install_format_plugin | 确认选择的包，安装或更新后返回 PluginInfo |
 | uninstallFormatPlugin(id) | uninstall_format_plugin | 仅限已安装的外部插件 |
 | listFormatPlugins() | list_format_plugins | PluginInfo[] |
 | setFormatPluginEnabled(id, enabled) | set_format_plugin_enabled | 更新后的 PluginInfo |
-| testFormatPlugin(id) | test_format_plugin | 使用内置样例产生 FileDiff，无需启用 |
+| testFormatPlugin(id) | test_format_plugin | 使用包内样例产生 FileDiff，无需启用 |
 | previewFile(projectId, source, path) | preview_file | 历史 FilePreview |
 | diffFile(projectId, versionA, versionB, path) | diff_file | 指定相对路径的 FileDiff |
 
 启停和样例运行仅接受已注册或已安装的 ID。source 为版本或安全备份，path 使用项目内相对路径。格式插件停用后，读取调用回到原有通用路径。界面会清除预览和比较缓存。
 
-## 在源码中接入内置解析器
+## 接入新格式
 
-1. 在 crates/lfvm-core/src/formats 下添加解析模块，定义符合 `Extract = fn(&[u8]) -> Result<Vec<DocumentBlock>, String>` 的函数。参考 tsv.rs。按原始顺序返回 Heading、Paragraph 或 Row，不读项目路径，限制输出规模。
-2. 在 formats.rs 声明模块，向 formats/catalog.rs 的 FORMATS 添加唯一 ID、扩展名、名称、字节上限、默认状态、函数和两份有变化的内置样例。宿主负责内容校验、比较和渲染。
-3. 添加界面中文说明，运行 `cargo test --locked -p lfvm-core --test plugins` 并重新构建。改变公开类型时用 `cargo test -p lfvm-desktop --lib export_bindings` 刷新绑定。
-
-内置解析器随主程序编译，外部解析器使用单独的 Wasm ABI。
+参考 [office](../plugins/office) 或 [ini](../plugins/ini) 的源码和构建脚本。声明独立 ID、格式、版本号和输入上限，提供两个样例并导出 ABI 1 的 alloc、extract 和 memory。宿主校验内容并统一比较和渲染。运行 `cargo test --locked -p lfvm-core --test plugins` 验证三个包的原子导入和重启后的启停状态。
 
 ## 已实现的 DOCX 首版
 
 在时间地图选中版本，打开「查看文件」并选中 .docx。也可以选两个版本进行比较，切换「对比」「A 原文」「B 原文」和「只看改动」。比较按段落、常见标题和普通表格行进行，替换一块显示为删除旧块和插入新块。文件变化但提取结果相同时单独提示。A、B 原文指提取到的内容。精确排版、图片、批注、嵌套表格和修订历史未还原。
 
-当前内置注册表位于 crates/lfvm-core/src/formats/catalog.rs。按扩展名查找解析器，读取并校验对象，在内存中处理 DOCX 的 word/document.xml。仅支持 UTF-8 主文档。压缩文件上限 20 MiB，包内条目最多 2048，正文 XML 上限 4 MiB，最多 5000 块。不可处理时保留文件变化和原因。预览和比较不会写回原件。
+Word 插件源码位于 plugins/office/src/docx.rs。按扩展名查找解析器，读取并校验对象，在内存中处理 DOCX 的 word/document.xml。仅支持 UTF-8 主文档。压缩文件上限 20 MiB，包内条目最多 2048，正文 XML 上限 4 MiB，最多 5000 块。不可处理时保留文件变化和原因。预览和比较不会写回原件。
 
 运行 `cargo test --locked -p lfvm-core --test docx` 可验证历史预览、正反向比较、单侧缺失、仅加粗、异常输入及逐字节导出。下文为扩展规划，包含尚未实现的能力。
 

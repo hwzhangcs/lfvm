@@ -42,6 +42,8 @@ fn docx_preview_compare_reverse_and_export() {
     let work = tmp.path().join("work");
     fs::create_dir(&work).unwrap();
     let core = Core::open(tmp.path().join("history")).unwrap();
+    core.install_format_plugin(include_bytes!("../../../plugins/office/packages/docx-1.0.0.lfvm-plugin"), None)
+        .unwrap();
     let pid = core.add_project(&work, None).unwrap().project_id;
     let path = "报告.DOCX";
     let file = work.join(path);
@@ -102,6 +104,8 @@ fn formatting_does_not_change_text() {
     let work = tmp.path().join("work");
     fs::create_dir(&work).unwrap();
     let core = Core::open(tmp.path().join("history")).unwrap();
+    core.install_format_plugin(include_bytes!("../../../plugins/office/packages/docx-1.0.0.lfvm-plugin"), None)
+        .unwrap();
     let pid = core.add_project(&work, None).unwrap().project_id;
     let path = "格式.docx";
     let file = work.join(path);

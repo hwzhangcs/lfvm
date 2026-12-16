@@ -19,6 +19,8 @@ import { t } from "../locales/zh-CN";
 
 const l = t.plugins;
 const clientApi = `interface FormatPluginAPI {
+  pickFormatPlugins(): Promise<PluginCandidate[]>
+  installFormatPlugins(digests: string[]): Promise<PluginInfo[]>
   pickFormatPlugin(): Promise<PluginCandidate | null>
   installFormatPlugin(sha256: string): Promise<PluginInfo>
   uninstallFormatPlugin(id: string): Promise<null>
@@ -55,8 +57,10 @@ function ApiPanel() {
         text={`import { api } from "../api"
 
 const plugins = await api.listFormatPlugins()
-const result = await api.testFormatPlugin("lfvm.docx")
-if (result.kind === "document") console.table(result.changes)`}
+if (plugins.length) {
+  const result = await api.testFormatPlugin(plugins[0].id)
+  if (result.kind === "document") console.table(result.changes)
+}`}
       />
       <Code
         title={l.wasm}
@@ -124,35 +128,50 @@ function Catalog({ plugins }: { plugins: PluginInfo[] }) {
         await api.uninstallFormatPlugin(action.target.id);
         message.success(l.removed);
       } else {
-        const candidate = await api.pickFormatPlugin();
-        if (!candidate) return;
-        const p = candidate.info;
-        if (action.target && action.target.id !== p.id) throw new Error(l.wrongId);
-        const old = candidate.installed_version;
+        const candidates = action.target
+          ? [await api.pickFormatPlugin()].filter((c) => c !== null)
+          : await api.pickFormatPlugins();
+        const first = candidates[0];
+        if (!first) return;
+        if (action.target && first.info.id !== action.target.id) throw new Error(l.wrongId);
+        const batch = candidates.length > 1;
         const ok = await modal.confirm({
-          width: 540,
-          title: old ? l.replace : l.confirm,
-          okText: old ? l.update : l.install,
+          width: 560,
+          title: batch ? l.bulk(candidates.length) : first.installed_version ? l.replace : l.confirm,
+          okText: batch ? l.bulk(candidates.length) : first.installed_version ? l.update : l.install,
           content: (
-            <Flex vertical gap={10}>
-              <Typography.Text strong>
-                {p.name} · {p.id} · .{p.extension}
-              </Typography.Text>
-              <div>
-                {old ? `v${old} → ` : ""}v{p.version} · API {p.api_version} · {l.packageLimit(p.max_bytes / 1024)}
-              </div>
+            <Flex vertical gap={12}>
               <div>{l.sandbox}</div>
-              {!p.enabled && <Typography.Text type="warning">{l.keptOff}</Typography.Text>}
-              <Typography.Text style={{ overflowWrap: "anywhere", fontSize: 12 }} copyable={{ text: candidate.sha256 }}>
-                SHA-256 · {candidate.sha256}
-              </Typography.Text>
+              <Flex vertical gap={10} style={{ maxHeight: "42vh", overflow: "auto" }}>
+                {candidates.map(({ info: p, installed_version: old, sha256 }) => (
+                  <div className="lf-package" key={p.id}>
+                    <Flex justify="space-between" wrap gap={4}>
+                      <Typography.Text strong>
+                        {p.name} · {p.id}
+                      </Typography.Text>
+                      <Tag color="blue">.{p.extension}</Tag>
+                    </Flex>
+                    <div>
+                      {old ? `v${old} → ` : ""}v{p.version} · API {p.api_version} · {l.packageLimit(p.max_bytes / 1024)}
+                    </div>
+                    {!p.enabled && <Typography.Text type="warning">{l.keptOff}</Typography.Text>}
+                    <Typography.Text
+                      style={{ overflowWrap: "anywhere", fontSize: 12 }}
+                      type="secondary"
+                      copyable={{ text: sha256 }}
+                    >
+                      SHA-256 · {sha256}
+                    </Typography.Text>
+                  </div>
+                ))}
+              </Flex>
               <Alert type="warning" title={l.trust} />
             </Flex>
           ),
         });
         if (!ok) return;
-        const installed = await api.installFormatPlugin(candidate.sha256);
-        message.success(l.done(installed.name, installed.version));
+        const installed = await api.installFormatPlugins(candidates.map((c) => c.sha256));
+        message.success(batch ? l.batchDone(installed.length) : l.done(first.info.name, first.info.version));
       }
       await refresh();
     },
@@ -195,14 +214,31 @@ function Catalog({ plugins }: { plugins: PluginInfo[] }) {
       </Flex>
       {change.error && <Alert type="error" showIcon title={errorMessage(change.error)} />}
       {toggle.error && <Alert type="error" title={errorMessage(toggle.error)} />}
-      {!matches.length && <Empty description={l.empty} />}
+      {change.isPending && <Typography.Text type="secondary">{l.busy}</Typography.Text>}
+      {!plugins.length ? (
+        <div className="lf-package-empty">
+          <AppstoreOutlined style={{ fontSize: 36, color: "var(--ant-color-primary)" }} />
+          <Typography.Text strong style={{ fontSize: 18 }}>
+            {l.emptyCatalog}
+          </Typography.Text>
+          <Typography.Text type="secondary">{l.bulkHint}</Typography.Text>
+        </div>
+      ) : (
+        !matches.length && <Empty description={l.empty} />
+      )}
       <div className="lf-plugin-grid">
         {matches.map((p) => (
           <Card key={p.id}>
             <Flex vertical gap={16}>
               <Flex gap={10} align="center" wrap>
                 <span className={`lf-plugin-icon ${p.extension}`}>
-                  {p.external ? <ApiOutlined /> : p.extension === "docx" ? <FileWordFilled /> : <TableOutlined />}
+                  {p.extension === "docx" ? (
+                    <FileWordFilled />
+                  ) : p.extension === "tsv" ? (
+                    <TableOutlined />
+                  ) : (
+                    <ApiOutlined />
+                  )}
                 </span>
                 <div style={{ flex: 1 }}>
                   <Typography.Text strong style={{ fontSize: 17 }}>
@@ -224,7 +260,13 @@ function Catalog({ plugins }: { plugins: PluginInfo[] }) {
                 </Flex>
               </Flex>
               <Typography.Text>
-                {p.extension === "docx" ? l.docx : p.extension === "tsv" ? l.tsv : l.fallback}
+                {p.extension === "docx"
+                  ? l.docx
+                  : p.extension === "tsv"
+                    ? l.tsv
+                    : p.id === "demo.ini"
+                      ? l.ini
+                      : l.fallback}
               </Typography.Text>
               <Flex wrap gap={5}>
                 <Tag color={p.external ? "purple" : "default"}>{p.external ? l.external : l.builtin}</Tag>

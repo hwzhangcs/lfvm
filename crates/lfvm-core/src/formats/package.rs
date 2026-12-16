@@ -68,8 +68,8 @@ impl Package {
             return Err(invalid("插件标识、名称或扩展名不符合规范"));
         }
         let version = semver::Version::parse(&m.version).map_err(|_| invalid("版本号需要符合主版本.次版本.修订号"))?;
-        if !version.build.is_empty() || !version.pre.is_empty() || !(1..=1048576).contains(&m.max_bytes) {
-            return Err(invalid("需要正式版本号，文件上限不得超过 1 MiB"));
+        if !version.build.is_empty() || !version.pre.is_empty() || !(1..=20 * 1024 * 1024).contains(&m.max_bytes) {
+            return Err(invalid("需要正式版本号，文件上限不得超过 20 MiB"));
         }
         let code = read("plugin.wasm", 1024 * 1024)?;
         if m.sha256 != hash_bytes(&code) {

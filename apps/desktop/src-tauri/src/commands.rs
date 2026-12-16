@@ -633,50 +633,96 @@ pub async fn test_format_plugin(
     blocking(&state, move |core| core.test_format_plugin(&id)).await
 }
 
+use lfvm_core::formats::{MAX_PACKAGE_BYTES, PluginCandidate, PluginInfo};
+
+pub struct PendingPlugin {
+    candidate: PluginCandidate,
+    bytes: Vec<u8>,
+}
+
 /// 只在用户选定的路径读取一次，确认时使用同一份内容。
+async fn select_packages(app: AppHandle, state: &AppState, multiple: bool) -> CoreResult<Vec<PluginCandidate>> {
+    use std::io::Read;
+    state.pending_plugin.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        let dialog = app.dialog().file().set_title("选择 LFVM 插件包").add_filter("LFVM", &["lfvm-plugin"]);
+        if multiple { dialog.blocking_pick_files() } else { dialog.blocking_pick_file().map(|p| vec![p]) }
+    })
+    .await
+    .map_err(|e| CoreError::new(ErrorCode::Internal, e.to_string()))?
+    .unwrap_or_default();
+    if picked.len() > 8 {
+        return Err(CoreError::new(ErrorCode::InvalidInput, "一次最多选择 8 个插件"));
+    }
+    let pending = blocking(state, move |core| {
+        let mut files: Vec<PendingPlugin> = Vec::new();
+        for fp in picked {
+            let path = fp.into_path().map_err(|e| CoreError::new(ErrorCode::InvalidPath, e.to_string()))?;
+            if !path.is_file() {
+                return Err(CoreError::new(ErrorCode::InvalidInput, "请选择普通插件文件"));
+            }
+            let mut bytes = Vec::new();
+            std::fs::File::open(path)?.take(MAX_PACKAGE_BYTES as u64 + 1).read_to_end(&mut bytes)?;
+            let candidate = core.inspect_format_plugin(&bytes)?;
+            if files.iter().any(|f| {
+                f.candidate.info.id == candidate.info.id || f.candidate.info.extension == candidate.info.extension
+            }) {
+                return Err(CoreError::new(
+                    ErrorCode::InvalidInput,
+                    "插件 ID 或扩展名重复，请为每个插件只选择一个版本",
+                ));
+            }
+            files.push(PendingPlugin { candidate, bytes });
+        }
+        Ok(files)
+    })
+    .await?;
+    let list = pending.iter().map(|p| p.candidate.clone()).collect();
+    *state.pending_plugin.lock().unwrap_or_else(|e| e.into_inner()) = pending;
+    Ok(list)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn pick_format_plugins(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Vec<PluginCandidate>, CoreError> {
+    select_packages(app, &state, true).await
+}
 #[tauri::command]
 #[specta::specta]
 pub async fn pick_format_plugin(
     app: AppHandle,
     state: State<'_, AppState>,
-) -> Result<Option<lfvm_core::formats::PluginCandidate>, CoreError> {
-    use lfvm_core::formats::MAX_PACKAGE_BYTES;
-    use std::io::Read;
-    state.pending_plugin.lock().unwrap_or_else(|e| e.into_inner()).take();
-    let picked = tauri::async_runtime::spawn_blocking(move || {
-        app.dialog().file().set_title("选择 LFVM 插件包").add_filter("LFVM", &["lfvm-plugin"]).blocking_pick_file()
-    })
-    .await
-    .map_err(|e| CoreError::new(ErrorCode::Internal, e.to_string()))?;
-    let Some(fp) = picked else { return Ok(None) };
-    let path = fp.into_path().map_err(|e| CoreError::new(ErrorCode::InvalidPath, e.to_string()))?;
-    let (candidate, bytes) = blocking(&state, move |core| {
-        if !path.is_file() {
-            return Err(CoreError::new(ErrorCode::InvalidInput, "请选择普通插件文件"));
-        }
-        let mut bytes = Vec::new();
-        std::fs::File::open(path)?.take(MAX_PACKAGE_BYTES as u64 + 1).read_to_end(&mut bytes)?;
-        Ok((core.inspect_format_plugin(&bytes)?, bytes))
-    })
-    .await?;
-    *state.pending_plugin.lock().unwrap_or_else(|e| e.into_inner()) = Some((candidate.clone(), bytes));
-    Ok(Some(candidate))
+) -> Result<Option<PluginCandidate>, CoreError> {
+    Ok(select_packages(app, &state, false).await?.pop())
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn install_format_plugin(
+pub async fn install_format_plugins(
     state: State<'_, AppState>,
-    sha256: String,
-) -> Result<lfvm_core::formats::PluginInfo, CoreError> {
-    let (c, bytes) = state
-        .pending_plugin
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .take()
-        .filter(|(candidate, _)| candidate.sha256 == sha256)
-        .ok_or_else(|| CoreError::new(ErrorCode::InvalidInput, "待安装插件已变更，请重新选择"))?;
-    blocking(&state, move |core| core.install_format_plugin(&bytes, c.installed_version.as_deref())).await
+    digests: Vec<String>,
+) -> Result<Vec<PluginInfo>, CoreError> {
+    let files = std::mem::take(&mut *state.pending_plugin.lock().unwrap_or_else(|e| e.into_inner()));
+    if files.is_empty() || files.iter().map(|p| &p.candidate.sha256).ne(digests.iter()) {
+        return Err(CoreError::new(ErrorCode::InvalidInput, "待安装插件已变更，请重新选择"));
+    }
+    blocking(&state, move |core| {
+        let batch =
+            files.iter().map(|p| (p.bytes.as_slice(), p.candidate.installed_version.as_deref())).collect::<Vec<_>>();
+        core.install_format_plugins(&batch)
+    })
+    .await
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn install_format_plugin(state: State<'_, AppState>, sha256: String) -> Result<PluginInfo, CoreError> {
+    install_format_plugins(state, vec![sha256])
+        .await?
+        .pop()
+        .ok_or_else(|| CoreError::new(ErrorCode::InvalidInput, "未选择插件"))
 }
 
 #[tauri::command]

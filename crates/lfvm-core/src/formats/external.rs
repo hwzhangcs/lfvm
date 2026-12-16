@@ -1,8 +1,6 @@
 //! 一个数据库事务替换完整插件包，独立于历史数据库。
 use super::{
-    PluginInfo,
-    catalog::FORMATS,
-    compare_blocks,
+    PluginInfo, compare_blocks,
     package::{Package, invalid},
 };
 use crate::{Core, CoreResult, compare::FileDiff, hash::hash_bytes};
@@ -28,9 +26,7 @@ fn db(core: &Core) -> CoreResult<Connection> {
 }
 fn candidate(conn: &Connection, p: &Package, digest: String) -> CoreResult<PluginCandidate> {
     let mut info = p.info.clone();
-    if FORMATS.iter().any(|f| f.extension == info.extension)
-        || matches!(info.extension.as_str(), "png" | "jpeg" | "jpg")
-    {
+    if matches!(info.extension.as_str(), "png" | "jpeg" | "jpg") {
         return Err(invalid("不能覆盖内置格式"));
     }
     let installed = conn
@@ -69,22 +65,37 @@ impl Core {
         candidate(&db(self)?, &p, hash_bytes(bytes))
     }
     pub fn install_format_plugin(&self, bytes: &[u8], expected_version: Option<&str>) -> CoreResult<PluginInfo> {
-        let p = Package::parse(bytes)?;
-        // 不在数据库写事务内运行第三方代码。
-        example(&p)?;
+        self.install_format_plugins(&[(bytes, expected_version)])?.pop().ok_or_else(|| invalid("未选择插件"))
+    }
+
+    /// 每个包通过两份样例后才开始写入，批次内任一冲突都会回滚。
+    pub fn install_format_plugins(&self, files: &[(&[u8], Option<&str>)]) -> CoreResult<Vec<PluginInfo>> {
+        if !(1..=8).contains(&files.len()) {
+            return Err(invalid("请选择 1 到 8 个插件包"));
+        }
+        let mut bundles = Vec::new();
+        for &(bytes, expected) in files {
+            let p = Package::parse(bytes)?;
+            example(&p).map_err(|e| invalid(format!("{} · {}", p.info.name, e.message)))?;
+            bundles.push((p, bytes, expected));
+        }
         let mut conn = db(self)?;
         let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-        let c = candidate(&tx, &p, hash_bytes(bytes))?;
-        if c.installed_version.as_deref() != expected_version {
-            return Err(invalid("已安装版本发生变化，请重新选择插件包"));
+        let mut installed = Vec::new();
+        for (p, bytes, expected_version) in bundles {
+            let c = candidate(&tx, &p, hash_bytes(bytes))?;
+            if c.installed_version.as_deref() != expected_version {
+                return Err(invalid("已安装版本发生变化，或同一插件选择了多个版本"));
+            }
+            let info = &c.info;
+            let json = serde_json::to_string(info).map_err(|_| invalid("无法保存插件信息"))?;
+            tx.execute("INSERT INTO packages(id,ext,version,enabled,info,digest,package) VALUES(?1,?2,?3,?4,?5,?6,?7)
+                ON CONFLICT(id) DO UPDATE SET version=excluded.version,info=excluded.info,digest=excluded.digest,package=excluded.package",
+                params![info.id,info.extension,info.version,info.enabled,json,c.sha256,bytes])?;
+            installed.push(c.info);
         }
-        let info = &c.info;
-        let json = serde_json::to_string(info).map_err(|_| invalid("无法保存插件信息"))?;
-        tx.execute("INSERT INTO packages(id,ext,version,enabled,info,digest,package) VALUES(?1,?2,?3,?4,?5,?6,?7)
-    ON CONFLICT(id) DO UPDATE SET version=excluded.version,info=excluded.info,digest=excluded.digest,package=excluded.package",
-    params![info.id,info.extension,info.version,info.enabled,json,c.sha256,bytes])?;
         tx.commit()?;
-        Ok(c.info)
+        Ok(installed)
     }
     pub fn uninstall_format_plugin(&self, id: &str) -> CoreResult<()> {
         if db(self)?.execute("DELETE FROM packages WHERE id=?1", [id])? == 0 {

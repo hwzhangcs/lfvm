@@ -4,7 +4,7 @@
 
 ## 本地插件仓库
 
-从首页或项目侧栏进入「插件仓库」，可管理内置 Word 和 TSV 插件，导入、更新及卸载第三方 WebAssembly 格式插件。可直接试用[INI 示例包和开发模板](plugins/README.md)。详见[插件 API v1 与接入方法](docs/format-plugins.md)。
+从首页或项目侧栏进入「插件仓库」，可批量导入、更新及卸载 WebAssembly 格式插件。新库默认为空。直接试用 [Word、TSV、INI 安装包及开发模板](plugins/README.md)。详见[插件 API v1 与接入方法](docs/format-plugins.md)。
 
 ## Word 文档预览与比较
 
