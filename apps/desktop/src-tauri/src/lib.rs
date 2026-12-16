@@ -50,6 +50,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::pick_format_plugin,
             commands::pick_format_plugins,
             commands::install_format_plugins,
+            commands::discard_format_plugins,
             commands::install_format_plugin,
             commands::uninstall_format_plugin,
             commands::set_format_plugin_enabled,

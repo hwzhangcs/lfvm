@@ -82,6 +82,7 @@ export const inDesktop = isTauri();
 /** 插件仓库与文档读取的桌面接口，签名跟随 Rust 生成的绑定。 */
 export type FormatPluginAPI = Pick<
   typeof commands,
+  | "discardFormatPlugins"
   | "pickFormatPlugins"
   | "installFormatPlugins"
   | "pickFormatPlugin"

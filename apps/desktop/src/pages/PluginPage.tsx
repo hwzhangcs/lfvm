@@ -19,6 +19,7 @@ import { t } from "../locales/zh-CN";
 
 const l = t.plugins;
 const clientApi = `interface FormatPluginAPI {
+  discardFormatPlugins(digests: string[]): Promise<boolean>
   pickFormatPlugins(): Promise<PluginCandidate[]>
   installFormatPlugins(digests: string[]): Promise<PluginInfo[]>
   pickFormatPlugin(): Promise<PluginCandidate | null>
@@ -30,12 +31,19 @@ const clientApi = `interface FormatPluginAPI {
   previewFile(projectId: string, source: SourceRef, path: string): Promise<FilePreview>
   diffFile(projectId: string, versionA: string, versionB: string, path: string): Promise<FileDiff>
 }`;
-const rustApi = `pub type Extract = fn(&[u8]) -> Result<Vec<DocumentBlock>, String>;
+const rustApi = `#[unsafe(no_mangle)]
+pub extern "C" fn alloc(len: u32) -> u32 {
+    Box::into_raw(vec![0u8; len as usize].into_boxed_slice()) as *mut u8 as u32
+}
 
-pub enum DocumentBlock {
-    Paragraph { text: String },
-    Heading { text: String },
-    Row { cells: Vec<String> },
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn extract(ptr: u32, len: u32) -> u64 {
+    let bytes = unsafe { std::slice::from_raw_parts(ptr as *const u8, len as usize) };
+    let Ok(text) = std::str::from_utf8(bytes) else { return 0 };
+    let blocks = serde_json::json!([{"kind":"paragraph","text":text}]);
+    let out = blocks.to_string().into_bytes().into_boxed_slice();
+    let size = out.len() as u64;
+    ((Box::into_raw(out) as *mut u8 as u64) << 32) | size
 }`;
 function Code({ title, text }: { title: string; text: string }) {
   return (
@@ -62,15 +70,8 @@ if (plugins.length) {
   if (result.kind === "document") console.table(result.changes)
 }`}
       />
-      <Code
-        title={l.wasm}
-        text={`(export "memory" (memory 0))
-(func (export "alloc") (param i32) (result i32))
-(func (export "extract") (param i32 i32) (result i64))
-
-[{"kind":"heading","text":"room"},{"kind":"row","cells":["chairs","80"]}]`}
-      />
-      <Code title={l.contract} text={rustApi} />
+      <Code title={l.wasm} text={rustApi} />
+      <Code title={l.contract} text={`[{"kind":"paragraph","text":"room"}]`} />
       <Typography.Paragraph>{l.integration}</Typography.Paragraph>
     </Flex>
   );
@@ -133,7 +134,11 @@ function Catalog({ plugins }: { plugins: PluginInfo[] }) {
           : await api.pickFormatPlugins();
         const first = candidates[0];
         if (!first) return;
-        if (action.target && first.info.id !== action.target.id) throw new Error(l.wrongId);
+        const digests = candidates.map((c) => c.sha256);
+        if (action.target && first.info.id !== action.target.id) {
+          await api.discardFormatPlugins(digests);
+          throw new Error(l.wrongId);
+        }
         const batch = candidates.length > 1;
         const ok = await modal.confirm({
           width: 560,
@@ -169,8 +174,11 @@ function Catalog({ plugins }: { plugins: PluginInfo[] }) {
             </Flex>
           ),
         });
-        if (!ok) return;
-        const installed = await api.installFormatPlugins(candidates.map((c) => c.sha256));
+        if (!ok) {
+          await api.discardFormatPlugins(digests);
+          return;
+        }
+        const installed = await api.installFormatPlugins(digests);
         message.success(batch ? l.batchDone(installed.length) : l.done(first.info.name, first.info.version));
       }
       await refresh();

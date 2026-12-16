@@ -73,5 +73,47 @@ fn plugin_selection_survives_restart_and_changes_both_read_paths() {
     assert!(matches!(diff(&core, "报告.docx"), FileDiff::Unsupported { .. }));
     core.set_format_plugin_enabled("office.docx", true).unwrap();
     assert!(matches!(preview(&core, "报告.docx"), PreviewContent::Document { .. }));
+    core.uninstall_format_plugin("office.tsv").unwrap();
+    core.uninstall_format_plugin("office.docx").unwrap();
+    assert!(matches!(preview(&core, name), PreviewContent::Text { .. }));
+    assert!(matches!(diff(&core, name), FileDiff::Text { .. }));
+    assert!(matches!(preview(&core, "报告.docx"), PreviewContent::Unsupported { .. }));
+    assert!(matches!(diff(&core, "报告.docx"), FileDiff::Unsupported { .. }));
     assert!(!core.current_changes(&pid, &NoProgress).unwrap().has_changes);
+}
+
+#[test]
+fn corrupt_plugin_catalog_does_not_block_native_readers() {
+    let tmp = tempfile::tempdir().unwrap();
+    let work = tmp.path().join("work");
+    fs::create_dir(&work).unwrap();
+    let core = Core::open(tmp.path().join("history")).unwrap();
+    let pid = core.add_project(&work, None).unwrap().project_id;
+    let mut ids = Vec::new();
+    for value in [1u8, 2] {
+        fs::write(work.join("note.txt"), value.to_string()).unwrap();
+        image::RgbImage::from_pixel(2, 2, image::Rgb([value, 0, 0])).save(work.join("photo.png")).unwrap();
+        ids.push(
+            core.save_version(
+                &SaveRequest {
+                    project_id: pid.clone(),
+                    request_id: new_id(),
+                    name: value.to_string(),
+                    note: String::new(),
+                },
+                &NoProgress,
+            )
+            .unwrap()
+            .version_id,
+        );
+    }
+    fs::write(core.data_dir().join("plugins.sqlite"), b"invalid database file").unwrap();
+    assert!(core.list_format_plugins().is_err());
+    let src = SourceRef::Version { version_id: ids[0].clone() };
+    let preview = |name| core.preview_file(&pid, &src, name).unwrap().content;
+    let diff = |name| core.diff_file(&pid, &ids[0], &ids[1], name).unwrap();
+    assert!(matches!(preview("note.txt"), PreviewContent::Text { .. }));
+    assert!(matches!(preview("photo.png"), PreviewContent::Image { .. }));
+    assert!(matches!(diff("note.txt"), FileDiff::Text { .. }));
+    assert!(matches!(diff("photo.png"), FileDiff::Image { .. }));
 }

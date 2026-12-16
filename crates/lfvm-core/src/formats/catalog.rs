@@ -26,8 +26,12 @@ impl Core {
     pub fn test_format_plugin(&self, id: &str) -> CoreResult<FileDiff> {
         self.external_example(id)
     }
-    pub(crate) fn active_format(&self, path: &str) -> CoreResult<Option<Package>> {
-        let Some(ext) = std::path::Path::new(path).extension().and_then(|s| s.to_str()) else { return Ok(None) };
-        self.external_package(&ext.to_ascii_lowercase(), true)
+    /// 插件索引故障只影响扩展功能。仓库页仍通过 list_format_plugins 报告原始错误。
+    pub(crate) fn active_format(&self, path: &str) -> Option<Package> {
+        let ext = std::path::Path::new(path).extension()?.to_str()?;
+        self.external_package(&ext.to_ascii_lowercase(), true).unwrap_or_else(|err| {
+            self.log_error("active_format", &err);
+            None
+        })
     }
 }

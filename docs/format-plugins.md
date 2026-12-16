@@ -34,6 +34,7 @@ async function inspect(client: FormatPluginAPI = api) {
 | TypeScript | Tauri 命令 | 结果 |
 | --- | --- | --- |
 | pickFormatPlugins() | pick_format_plugins | 多选插件包，返回 PluginCandidate[]，取消时为空 |
+| discardFormatPlugins(digests) | discard_format_plugins | 取消时按顺序核对并释放所选包，旧摘要不能再次安装 |
 | installFormatPlugins(digests) | install_format_plugins | 按选择顺序传入完整包摘要，成功后返回 PluginInfo[] |
 | pickFormatPlugin() | pick_format_plugin | 弹出文件选择器，返回 PluginCandidate 或 null |
 | installFormatPlugin(sha256) | install_format_plugin | 确认选择的包，安装或更新后返回 PluginInfo |

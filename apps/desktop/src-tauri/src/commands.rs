@@ -705,10 +705,8 @@ pub async fn install_format_plugins(
     state: State<'_, AppState>,
     digests: Vec<String>,
 ) -> Result<Vec<PluginInfo>, CoreError> {
-    let files = std::mem::take(&mut *state.pending_plugin.lock().unwrap_or_else(|e| e.into_inner()));
-    if files.is_empty() || files.iter().map(|p| &p.candidate.sha256).ne(digests.iter()) {
-        return Err(CoreError::new(ErrorCode::InvalidInput, "待安装插件已变更，请重新选择"));
-    }
+    let files = take_pending(&state.pending_plugin, &digests)
+        .ok_or_else(|| CoreError::new(ErrorCode::InvalidInput, "待安装插件已变更，请重新选择"))?;
     blocking(&state, move |core| {
         let batch =
             files.iter().map(|p| (p.bytes.as_slice(), p.candidate.installed_version.as_deref())).collect::<Vec<_>>();
@@ -729,4 +727,42 @@ pub async fn install_format_plugin(state: State<'_, AppState>, sha256: String) -
 #[specta::specta]
 pub async fn uninstall_format_plugin(state: State<'_, AppState>, id: String) -> Result<(), CoreError> {
     blocking(&state, move |core| core.uninstall_format_plugin(&id)).await
+}
+
+fn take_pending(slot: &std::sync::Mutex<Vec<PendingPlugin>>, digests: &[String]) -> Option<Vec<PendingPlugin>> {
+    let mut files = slot.lock().unwrap_or_else(|e| e.into_inner());
+    if files.is_empty() || files.iter().map(|p| &p.candidate.sha256).ne(digests.iter()) {
+        return None;
+    }
+    Some(std::mem::take(&mut *files))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn discard_format_plugins(state: State<'_, AppState>, digests: Vec<String>) -> bool {
+    take_pending(&state.pending_plugin, &digests).is_some()
+}
+
+#[cfg(test)]
+#[test]
+fn cancelling_pending_batch_revokes_only_matching_selection() {
+    let candidate = PluginCandidate {
+        info: PluginInfo {
+            id: "demo.ini".into(),
+            name: "INI".into(),
+            version: "1.0.0".into(),
+            extension: "ini".into(),
+            api_version: 1,
+            max_bytes: 32,
+            capabilities: vec![],
+            enabled: true,
+            external: true,
+        },
+        installed_version: None,
+        sha256: "current".into(),
+    };
+    let pending = std::sync::Mutex::new(vec![PendingPlugin { candidate, bytes: vec![1] }]);
+    assert!(take_pending(&pending, &["old".into()]).is_none());
+    assert!(take_pending(&pending, &["current".into()]).is_some());
+    assert!(take_pending(&pending, &["current".into()]).is_none());
 }

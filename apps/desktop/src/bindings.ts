@@ -16,6 +16,7 @@ export const commands = {
 } | null>("pick_format_plugin"),
 	pickFormatPlugins: () => __TAURI_INVOKE<PluginCandidate[]>("pick_format_plugins"),
 	installFormatPlugins: (digests: string[]) => __TAURI_INVOKE<PluginInfo[]>("install_format_plugins", { digests }),
+	discardFormatPlugins: (digests: string[]) => __TAURI_INVOKE<boolean>("discard_format_plugins", { digests }),
 	installFormatPlugin: (sha256: string) => __TAURI_INVOKE<PluginInfo>("install_format_plugin", { sha256 }),
 	uninstallFormatPlugin: (id: string) => __TAURI_INVOKE<null>("uninstall_format_plugin", { id }),
 	setFormatPluginEnabled: (id: string, enabled: boolean) => __TAURI_INVOKE<PluginInfo>("set_format_plugin_enabled", { id, enabled }),
