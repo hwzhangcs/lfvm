@@ -221,6 +221,7 @@ fn bench_d3(work: &Path, rows: &mut Vec<Row>) -> CoreResult<()> {
                     let r = [a, b].into_iter().flatten().filter_map(|s| s.reason).next();
                     r.map_or("并排显示".to_owned(), |r| format!("降级：{r}"))
                 }
+                FileDiff::Document { format, changes, .. } => format!("{format} 文档共 {} 个比较块", changes.len()),
                 FileDiff::Unsupported { reason } => format!("降级：{reason}"),
             };
             runs.push(t);

@@ -607,3 +607,162 @@ pub async fn clear_storage(
 ) -> Result<ClearResult, CoreError> {
     blocking(&state, move |core| core.clear_storage(&project_id, &request)).await
 }
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_format_plugins(state: State<'_, AppState>) -> Result<Vec<lfvm_core::formats::PluginInfo>, CoreError> {
+    blocking(&state, Core::list_format_plugins).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_format_plugin_enabled(
+    state: State<'_, AppState>,
+    id: String,
+    enabled: bool,
+) -> Result<lfvm_core::formats::PluginInfo, CoreError> {
+    blocking(&state, move |core| core.set_format_plugin_enabled(&id, enabled)).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn test_format_plugin(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<lfvm_core::compare::FileDiff, CoreError> {
+    blocking(&state, move |core| core.test_format_plugin(&id)).await
+}
+
+use lfvm_core::formats::{MAX_PACKAGE_BYTES, PluginCandidate, PluginInfo};
+
+pub struct PendingPlugin {
+    candidate: PluginCandidate,
+    bytes: Vec<u8>,
+}
+
+/// 只在用户选定的路径读取一次，确认时使用同一份内容。
+async fn select_packages(app: AppHandle, state: &AppState, multiple: bool) -> CoreResult<Vec<PluginCandidate>> {
+    use std::io::Read;
+    state.pending_plugin.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        let dialog = app.dialog().file().set_title("选择 LFVM 插件包").add_filter("LFVM", &["lfvm-plugin"]);
+        if multiple { dialog.blocking_pick_files() } else { dialog.blocking_pick_file().map(|p| vec![p]) }
+    })
+    .await
+    .map_err(|e| CoreError::new(ErrorCode::Internal, e.to_string()))?
+    .unwrap_or_default();
+    if picked.len() > 8 {
+        return Err(CoreError::new(ErrorCode::InvalidInput, "一次最多选择 8 个插件"));
+    }
+    let pending = blocking(state, move |core| {
+        let mut files: Vec<PendingPlugin> = Vec::new();
+        for fp in picked {
+            let path = fp.into_path().map_err(|e| CoreError::new(ErrorCode::InvalidPath, e.to_string()))?;
+            if !path.is_file() {
+                return Err(CoreError::new(ErrorCode::InvalidInput, "请选择普通插件文件"));
+            }
+            let mut bytes = Vec::new();
+            std::fs::File::open(path)?.take(MAX_PACKAGE_BYTES as u64 + 1).read_to_end(&mut bytes)?;
+            let candidate = core.inspect_format_plugin(&bytes)?;
+            if files.iter().any(|f| {
+                f.candidate.info.id == candidate.info.id || f.candidate.info.extension == candidate.info.extension
+            }) {
+                return Err(CoreError::new(
+                    ErrorCode::InvalidInput,
+                    "插件 ID 或扩展名重复，请为每个插件只选择一个版本",
+                ));
+            }
+            files.push(PendingPlugin { candidate, bytes });
+        }
+        Ok(files)
+    })
+    .await?;
+    let list = pending.iter().map(|p| p.candidate.clone()).collect();
+    *state.pending_plugin.lock().unwrap_or_else(|e| e.into_inner()) = pending;
+    Ok(list)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn pick_format_plugins(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Vec<PluginCandidate>, CoreError> {
+    select_packages(app, &state, true).await
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn pick_format_plugin(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Option<PluginCandidate>, CoreError> {
+    Ok(select_packages(app, &state, false).await?.pop())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn install_format_plugins(
+    state: State<'_, AppState>,
+    digests: Vec<String>,
+) -> Result<Vec<PluginInfo>, CoreError> {
+    let files = take_pending(&state.pending_plugin, &digests)
+        .ok_or_else(|| CoreError::new(ErrorCode::InvalidInput, "待安装插件已变更，请重新选择"))?;
+    blocking(&state, move |core| {
+        let batch =
+            files.iter().map(|p| (p.bytes.as_slice(), p.candidate.installed_version.as_deref())).collect::<Vec<_>>();
+        core.install_format_plugins(&batch)
+    })
+    .await
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn install_format_plugin(state: State<'_, AppState>, sha256: String) -> Result<PluginInfo, CoreError> {
+    install_format_plugins(state, vec![sha256])
+        .await?
+        .pop()
+        .ok_or_else(|| CoreError::new(ErrorCode::InvalidInput, "未选择插件"))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn uninstall_format_plugin(state: State<'_, AppState>, id: String) -> Result<(), CoreError> {
+    blocking(&state, move |core| core.uninstall_format_plugin(&id)).await
+}
+
+fn take_pending(slot: &std::sync::Mutex<Vec<PendingPlugin>>, digests: &[String]) -> Option<Vec<PendingPlugin>> {
+    let mut files = slot.lock().unwrap_or_else(|e| e.into_inner());
+    if files.is_empty() || files.iter().map(|p| &p.candidate.sha256).ne(digests.iter()) {
+        return None;
+    }
+    Some(std::mem::take(&mut *files))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn discard_format_plugins(state: State<'_, AppState>, digests: Vec<String>) -> bool {
+    take_pending(&state.pending_plugin, &digests).is_some()
+}
+
+#[cfg(test)]
+#[test]
+fn cancelling_pending_batch_revokes_only_matching_selection() {
+    let candidate = PluginCandidate {
+        info: PluginInfo {
+            id: "demo.ini".into(),
+            name: "INI".into(),
+            version: "1.0.0".into(),
+            extension: "ini".into(),
+            api_version: 1,
+            max_bytes: 32,
+            capabilities: vec![],
+            enabled: true,
+            external: true,
+        },
+        installed_version: None,
+        sha256: "current".into(),
+    };
+    let pending = std::sync::Mutex::new(vec![PendingPlugin { candidate, bytes: vec![1] }]);
+    assert!(take_pending(&pending, &["old".into()]).is_none());
+    assert!(take_pending(&pending, &["current".into()]).is_some());
+    assert!(take_pending(&pending, &["current".into()]).is_none());
+}

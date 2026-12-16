@@ -20,6 +20,7 @@ use crate::tasks::TaskRegistry;
 pub struct AppState {
     pub core: Arc<Core>,
     pub tasks: TaskRegistry,
+    pub pending_plugin: Mutex<Vec<commands::PendingPlugin>>,
     /// 用户通过对话框或拖放选中的文件夹：令牌 → 路径。
     pub picked: Mutex<HashMap<String, PathBuf>>,
 }
@@ -45,6 +46,15 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         .error_handling(ErrorHandlingMode::Throw)
         .commands(collect_commands![
             commands::app_info,
+            commands::list_format_plugins,
+            commands::pick_format_plugin,
+            commands::pick_format_plugins,
+            commands::install_format_plugins,
+            commands::discard_format_plugins,
+            commands::install_format_plugin,
+            commands::uninstall_format_plugin,
+            commands::set_format_plugin_enabled,
+            commands::test_format_plugin,
             commands::list_projects,
             commands::pick_folder,
             commands::check_add_project,
@@ -142,6 +152,7 @@ pub fn run() {
             app.manage(AppState {
                 core: Arc::new(core),
                 tasks: TaskRegistry::default(),
+                pending_plugin: Mutex::new(Vec::new()),
                 picked: Mutex::new(HashMap::new()),
             });
             Ok(())

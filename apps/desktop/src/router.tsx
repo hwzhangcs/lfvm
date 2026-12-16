@@ -9,6 +9,7 @@ import { ComparePage } from "./pages/ComparePage";
 import { FileTreePage } from "./pages/FileTreePage";
 import { FindPage } from "./pages/FindPage";
 import { OverviewPage } from "./pages/OverviewPage";
+import { PluginHome, PluginPage } from "./pages/PluginPage";
 import { ProjectListPage } from "./pages/ProjectListPage";
 import { SchemesPage } from "./pages/SchemesPage";
 import { StoragePage } from "./pages/StoragePage";
@@ -77,8 +78,11 @@ const storageRoute = createRoute({
   component: StoragePage,
 });
 
+const pluginHome = createRoute({ getParentRoute: () => rootRoute, path: "/plugins", component: PluginHome });
+const pluginsRoute = createRoute({ getParentRoute: () => projectRoute, path: "plugins", component: PluginPage });
 const routeTree = rootRoute.addChildren([
   projectListRoute,
+  pluginHome,
   projectRoute.addChildren([
     overviewRoute,
     timeMapRoute,
@@ -88,6 +92,7 @@ const routeTree = rootRoute.addChildren([
     schemesRoute,
     backupsRoute,
     storageRoute,
+    pluginsRoute,
   ]),
 ]);
 

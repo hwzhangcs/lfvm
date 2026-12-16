@@ -2,31 +2,30 @@ import { type ThemeConfig, theme } from "antd";
 import { useSyncExternalStore } from "react";
 
 /**
- * 视觉规范：中性灰 + 一个主色（靛蓝）。
+ * 视觉规范：暮蓝背景与紫罗兰主色。
  * 颜色只在这里定义；自定义样式通过 antd 的 CSS 变量（--ant-*）和 styles.css 中的 --lf-* 引用，
  * 亮色、暗色自动跟随系统。
  */
-const PRIMARY = "#5e6ad2";
 
 const neutral = {
   light: {
-    bgLayout: "#f6f6f7",
+    bgLayout: "#f3f5fc",
     bgContainer: "#ffffff",
     bgElevated: "#ffffff",
     border: "#e3e3e7",
     borderSecondary: "#ececef",
     fill: "#f1f1f3",
-    text: "#1c1c21",
-    textSecondary: "#62626d",
-    textTertiary: "#93939d",
+    text: "#17213d",
+    textSecondary: "#53617c",
+    textTertiary: "#697690",
   },
   dark: {
-    bgLayout: "#111113",
-    bgContainer: "#19191c",
-    bgElevated: "#222226",
-    border: "#303036",
-    borderSecondary: "#26262b",
-    fill: "#232327",
+    bgLayout: "#0d1223",
+    bgContainer: "#171e33",
+    bgElevated: "#202943",
+    border: "#35405b",
+    borderSecondary: "#293451",
+    fill: "#252e48",
     text: "#ececf0",
     textSecondary: "#a3a3ad",
     textTertiary: "#6f6f79",
@@ -34,6 +33,7 @@ const neutral = {
 };
 
 export function appTheme(dark: boolean): ThemeConfig {
+  const PRIMARY = dark ? "#9eabff" : "#5055dd";
   const n = dark ? neutral.dark : neutral.light;
   return {
     algorithm: dark ? theme.darkAlgorithm : theme.defaultAlgorithm,
@@ -55,8 +55,8 @@ export function appTheme(dark: boolean): ThemeConfig {
       colorTextTertiary: n.textTertiary,
       colorTextDescription: n.textSecondary,
       colorTextHeading: n.text,
-      borderRadius: 6,
-      borderRadiusLG: 10,
+      borderRadius: 9,
+      borderRadiusLG: 14,
       borderRadiusSM: 4,
       fontSize: 14,
       fontFamily:
@@ -73,13 +73,13 @@ export function appTheme(dark: boolean): ThemeConfig {
       Layout: { siderBg: "transparent", bodyBg: n.bgLayout },
       Menu: {
         itemBg: "transparent",
-        itemHeight: 34,
+        itemHeight: 40,
         itemMarginInline: 8,
         itemMarginBlock: 2,
-        itemBorderRadius: 6,
+        itemBorderRadius: 10,
         itemSelectedBg: dark ? "rgba(94,106,210,0.18)" : "rgba(94,106,210,0.10)",
         itemHoverBg: dark ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.04)",
-        iconSize: 15,
+        iconSize: 17,
         activeBarBorderWidth: 0,
         collapsedWidth: 64,
       },

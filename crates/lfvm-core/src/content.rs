@@ -316,6 +316,10 @@ pub enum PreviewContent {
     Unsupported {
         reason: String,
     },
+    Document {
+        format: String,
+        blocks: Vec<crate::formats::DocumentBlock>,
+    },
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -376,7 +380,11 @@ impl Core {
         };
         let size = rec.size.unwrap_or(0);
         let store = ObjectStore::new(&self.project_store_dir(project_id));
-        Ok(FilePreview { path: rec.rel, size: size as i64, content: preview_object(&store, &hash, size), hash })
+        let content = match self.active_format(&rec.rel) {
+            Some(f) => f.preview(&store, &hash),
+            None => preview_object(&store, &hash, size),
+        };
+        Ok(FilePreview { path: rec.rel, size: size as i64, content, hash })
     }
 
     /// 预览协议使用：读取图片对象的字节与类型。只提供本项目已登记的、可显示范围内的图片。

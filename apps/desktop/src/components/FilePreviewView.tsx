@@ -1,10 +1,11 @@
 import { Alert, Flex, Tag, Typography, theme } from "antd";
 import { useState } from "react";
 import { type FilePreview, imageUrl } from "../api";
+import { DocumentPreview } from "./DocumentView";
 import { ImageBox, ZoomControl } from "./ImageViewer";
 import { VirtualRows } from "./VirtualRows";
 
-/** 只读预览：文本按纯文本显示，PNG/JPEG 按图片显示，其他类型只显示原因（SRS 3.3.2.3）。 */
+/** 只读预览：文档、文本、图片（SRS 3.3.2.3）。 */
 export function FilePreviewView({
   projectId,
   preview,
@@ -16,6 +17,8 @@ export function FilePreviewView({
 }) {
   const c = preview.content;
   const [zoom, setZoom] = useState<number | null>(null);
+  if (c.kind === "document")
+    return <DocumentPreview key={preview.hash} format={c.format} blocks={c.blocks} height={height} />;
   if (c.kind === "text") {
     const lines = c.text.split(/\r?\n/);
     return (

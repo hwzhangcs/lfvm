@@ -13,9 +13,9 @@
   --lf-other-bg: rgba(138, 138, 150, 0.12);
   --lf-primary-soft: rgba(94, 106, 210, 0.1);
   --lf-grid-dot: rgba(20, 20, 30, 0.09);
-  --lf-panel-shadow: 0 1px 2px rgba(20, 20, 30, 0.04);
+  --lf-panel-shadow: 0 6px 22px rgba(35, 44, 103, 0.06);
   /* body 在 antd 的 CSS 变量作用域之外，单独定义（与 theme.ts 的 bgLayout 一致） */
-  --lf-body-bg: #f6f6f7;
+  --lf-body-bg: #f3f5fc;
 }
 
 :root[data-theme="dark"] {
@@ -30,7 +30,7 @@
   --lf-primary-soft: rgba(94, 106, 210, 0.2);
   --lf-grid-dot: rgba(255, 255, 255, 0.07);
   --lf-panel-shadow: none;
-  --lf-body-bg: #111113;
+  --lf-body-bg: #0d1223;
 }
 
 html,
@@ -68,7 +68,7 @@ body {
 .lf-shell {
   display: flex;
   height: 100%;
-  background: var(--ant-color-bg-layout);
+  background: #111b39;
 }
 
 .lf-sider {
@@ -78,6 +78,9 @@ body {
   flex-direction: column;
   padding: 12px 0;
   overflow-y: auto;
+  background:
+    linear-gradient(#111b39 0%, #111b39c9 28%, #111b3944),
+    url("./assets/twilight.jpg") 76% bottom / auto 280px no-repeat;
 }
 
 .lf-brand {
@@ -162,7 +165,7 @@ body {
   flex: 1;
   min-width: 0;
   margin: 8px 8px 8px 0;
-  border-radius: 10px;
+  border-radius: 18px;
   border: 1px solid var(--ant-color-border-secondary);
   background: var(--ant-color-bg-container);
   box-shadow: var(--lf-panel-shadow);
@@ -321,7 +324,7 @@ body {
 }
 
 .lf-tile.active {
-  border-color: var(--ant-color-primary);
+  border-color: var(--ant-color-primary-border);
   background: var(--lf-primary-soft);
 }
 
@@ -375,7 +378,9 @@ body {
 .lf-home {
   height: 100%;
   overflow: auto;
-  background: var(--ant-color-bg-layout);
+  background:
+    radial-gradient(ellipse at top left, #8684ff20, transparent 56%),
+    radial-gradient(ellipse at bottom right, #30d3cf15, transparent 55%), var(--ant-color-bg-layout);
 }
 
 .lf-home-inner {
@@ -399,26 +404,29 @@ body {
 
 .lf-hero {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-  padding: 8px 0 4px;
+  align-items: center;
+  padding: 30px clamp(22px, 4vw, 44px);
+  min-height: 132px;
+  border-radius: 22px;
+  background:
+    linear-gradient(90deg, #101941ed, #1019417a 48%, transparent 72%),
+    #101941 url("./assets/twilight.jpg") 74% 45% / cover;
+  box-shadow: 0 14px 32px -14px #14236480;
 }
 
 .lf-hero h1 {
   margin: 0;
-  font-size: 28px;
-  line-height: 36px;
+  font-size: 32px;
+  line-height: 42px;
   font-weight: 650;
   letter-spacing: 0.01em;
-  color: var(--ant-color-text);
+  color: white;
 }
 
 .lf-hero p {
   margin: 6px 0 0;
   font-size: 15px;
-  color: var(--ant-color-text-secondary);
+  color: #e3eaff;
 }
 
 .lf-home-section {
@@ -925,4 +933,232 @@ body {
   .lf-fade {
     animation: none;
   }
+}
+
+/* 暮色工作区 */
+.lf-sider .lf-brand,
+.lf-sider .lf-project-switch {
+  color: white;
+}
+.lf-sider .lf-project-switch {
+  background: #ffffff0d;
+  border-color: #ffffff20;
+  padding-block: 12px;
+}
+.lf-sider .lf-project-switch:hover {
+  background: #ffffff1f;
+}
+.lf-sider .lf-project-switch .lf-project-icon {
+  background: #899bff38;
+  color: #cdd9ff;
+}
+.lf-sider .lf-project-switch-text span,
+.lf-sider .lf-sider-section,
+.lf-sider .ant-menu-item-group-title {
+  color: #a5b4d7;
+}
+.lf-sider .ant-menu .ant-menu-item {
+  color: #d4e0fa;
+}
+.lf-sider .ant-menu .ant-menu-item:not(.ant-menu-item-selected):hover {
+  background: #ffffff14;
+  color: white;
+}
+.lf-sider .ant-menu .ant-menu-item-selected {
+  background: linear-gradient(110deg, #4656cd, #7250d8);
+  color: white;
+  box-shadow:
+    0 5px 18px #392fb53d,
+    inset 0 1px #ffffff30;
+}
+.lf-brand-mark {
+  background: linear-gradient(145deg, #57bfea, #5359e4 53%, #933ed7);
+  box-shadow: 0 4px 12px #515cee38;
+}
+.lf-home-top .lf-brand {
+  font-size: 17px;
+}
+.lf-home-top .lf-brand-mark {
+  width: 32px;
+  height: 32px;
+  font-size: 17px;
+  border-radius: 10px;
+}
+.lf-hero .ant-btn.ant-btn-primary {
+  margin-top: 22px;
+  background: #fff;
+  color: #28367e;
+  border: 0;
+  font-size: 14px;
+  font-weight: 600;
+  padding-inline: 20px;
+  box-shadow: 0 6px 16px #10144e45;
+}
+.lf-hero .ant-btn.ant-btn-primary:not(:disabled):hover {
+  background: #e3ebff;
+  color: #3237ba;
+}
+.lf-home-section .lf-section-title {
+  font-size: 16px;
+  color: var(--ant-color-text);
+}
+.lf-project-grid .lf-dropzone {
+  cursor: pointer;
+  background: transparent;
+  color: var(--ant-color-text-secondary);
+  min-height: 112px;
+}
+.lf-project-grid .lf-dropzone:hover {
+  border-color: var(--ant-color-primary);
+  background: var(--lf-primary-soft);
+}
+.lf-project-card:nth-child(3n + 2):not(.disabled) .lf-project-icon {
+  background: #19bfa820;
+  color: #0ea795;
+}
+.lf-project-card:nth-child(3n):not(.disabled) .lf-project-icon {
+  background: #f7934224;
+  color: #e58b35;
+}
+.lf-project-card-foot {
+  border-top: 1px solid var(--ant-color-border-secondary);
+  padding-top: 12px;
+}
+.lf-project-card:not(.disabled):hover,
+.lf-continue:hover {
+  border-color: var(--ant-color-primary-border);
+  box-shadow: 0 8px 24px #4846bd18;
+}
+.lf-tile,
+.lf-step {
+  background: linear-gradient(125deg, #7976f50d, transparent), var(--ant-color-bg-container);
+  box-shadow: var(--lf-panel-shadow);
+}
+
+.lf-map-canvas {
+  box-shadow: inset 0 0 80px #6155e511;
+}
+.lf-map-canvas circle[r="14"] {
+  filter: drop-shadow(0 2px 5px #7861ee66);
+}
+.lf-detail-head {
+  background: linear-gradient(145deg, #7976f51a, #21bbcd08);
+}
+@media (max-width: 700px) {
+  .lf-hero {
+    background-image: linear-gradient(90deg, #101941ef, #10194177), url("./assets/twilight.jpg");
+  }
+}
+
+/* DOCX 正文阅读区 */
+.lf-word-paper {
+  overflow: auto;
+  border: 1px solid var(--ant-color-border);
+  border-radius: 12px;
+  padding-block: 12px;
+  background: var(--ant-color-bg-container);
+}
+.lf-word-block {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.75;
+}
+.lf-word-block.insert {
+  background: var(--lf-added-bg);
+}
+.lf-word-block.delete {
+  background: var(--lf-deleted-bg);
+}
+.lf-word-index {
+  min-width: 46px;
+  color: var(--ant-color-text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.insert .lf-word-index {
+  color: var(--ant-color-success-text);
+}
+.delete .lf-word-index {
+  color: var(--ant-color-error-text);
+}
+.lf-word-heading {
+  font-size: 17px;
+  color: var(--ant-color-primary-text);
+}
+.lf-word-row {
+  display: flex;
+  overflow: auto;
+  width: 100%;
+  border: 1px solid var(--ant-color-border);
+  border-radius: 6px;
+}
+.lf-word-block .lf-word-row span {
+  flex: 1;
+  min-width: 64px;
+  padding: 4px 8px;
+}
+.lf-word-block .lf-word-row span + span {
+  border-inline-start: 1px solid var(--ant-color-border);
+}
+
+.lf-plugin-home {
+  background: var(--ant-color-bg-container);
+  border-radius: 18px;
+  box-shadow: var(--lf-panel-shadow);
+}
+.lf-plugin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(350px, 100%), 1fr));
+  gap: 16px;
+}
+.lf-plugin-grid .ant-card {
+  background: linear-gradient(145deg, #8193fe0e, transparent);
+  box-shadow: var(--lf-panel-shadow);
+}
+.lf-plugin-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  font-size: 24px;
+  color: white;
+  background: linear-gradient(140deg, #3dbea1, #097763);
+}
+.lf-plugin-icon.docx {
+  background: linear-gradient(140deg, #619bff, #2843be);
+}
+.lf-plugin-code {
+  margin: 0;
+  max-height: 360px;
+  overflow: auto;
+  background: #101b36;
+  color: #deebff;
+  padding: 16px;
+  border-radius: 12px;
+  font: 13px / 1.75 var(--ant-font-family-code);
+}
+.lf-package {
+  background: var(--ant-color-fill-tertiary);
+  padding: 10px 14px;
+  border-radius: 12px;
+}
+.lf-package-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 54px 24px;
+  border: 1px dashed var(--ant-color-primary-border);
+  border-radius: 16px;
+  background: linear-gradient(125deg, #6878ef10, #16beb809);
+}
+.lf-plugin-icon.ini {
+  background: linear-gradient(140deg, #ae78ff, #6946ca);
 }

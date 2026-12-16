@@ -34,7 +34,7 @@ export function ComparePage() {
   const { a, b } = search;
   const scope = search.scope ?? null;
   const [filter, setFilter] = useState<CompareKind | "all">("all");
-  const [selected, setSelected] = useState<CompareItem | null>(null);
+  const [selectedPath, setSelected] = useState<string | null>(null);
 
   const result = useQuery({
     queryKey: queryKeys.compare(projectId, a, b, scope),
@@ -58,6 +58,15 @@ export function ComparePage() {
     () =>
       result.data ? (filter === "all" ? result.data.items : result.data.items.filter((i) => i.kind === filter)) : [],
     [result.data, filter],
+  );
+
+  const selected = useMemo(
+    () =>
+      rows.find((i) => i.path === selectedPath) ??
+      rows.find((i) => i.entry_type === "file" && i.kind === "modified") ??
+      rows.find((i) => i.entry_type === "file") ??
+      rows[0],
+    [rows, selectedPath],
   );
 
   const go = (next: { a: string; b: string; scope?: string }) => {
@@ -99,6 +108,7 @@ export function ComparePage() {
     {
       title: t.overview.size,
       key: "size",
+      responsive: ["xl"],
       width: 90,
       align: "right",
       render: (_, i) => {
@@ -170,7 +180,7 @@ export function ComparePage() {
         <Result status="success" title={t.compare.identical} />
       ) : (
         <Row gutter={12}>
-          <Col xs={24} xl={10}>
+          <Col xs={24} lg={10}>
             <Table
               rowKey="path"
               size="small"
@@ -180,17 +190,23 @@ export function ComparePage() {
               virtual
               scroll={{ y: 520 }}
               rowClassName={(i) => (i.path === selected?.path ? "ant-table-row-selected" : "")}
-              onRow={(i) => ({ onClick: () => setSelected(i), style: { cursor: "pointer" } })}
+              onRow={(i) => ({ onClick: () => setSelected(i.path), style: { cursor: "pointer" } })}
             />
           </Col>
-          <Col xs={24} xl={14}>
+          <Col xs={24} lg={14}>
             <Card size="small" title={selected?.path}>
               {!selected ? (
                 <Empty description={t.compare.selectFile} />
               ) : selected.entry_type === "directory" ? (
                 <Empty description={t.compare.folderOnly} />
               ) : (
-                <FileDiffPanel projectId={projectId} a={a} b={b} path={selected.path} />
+                <FileDiffPanel
+                  key={JSON.stringify([a, b, selected.path])}
+                  projectId={projectId}
+                  a={a}
+                  b={b}
+                  path={selected.path}
+                />
               )}
             </Card>
           </Col>

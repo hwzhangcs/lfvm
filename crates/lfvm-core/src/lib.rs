@@ -9,6 +9,7 @@ pub mod content;
 pub mod db;
 pub mod error;
 pub mod exclude;
+pub mod formats;
 pub mod glob;
 pub mod hash;
 pub mod history;

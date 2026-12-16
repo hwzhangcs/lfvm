@@ -83,6 +83,7 @@ export function ProjectLayout() {
     { key: `${base}/schemes`, icon: <NodeIndexOutlined />, label: t.nav.schemes },
     { key: `${base}/backups`, icon: <SafetyOutlined />, label: t.nav.backups },
     { key: `${base}/storage`, icon: <DatabaseOutlined />, label: t.nav.storage },
+    { key: `${base}/plugins`, icon: <AppstoreOutlined />, label: t.plugins.title },
   ].map((it) => ({ ...it, label: <Link to={it.key}>{it.label}</Link> }));
 
   // 比较、历史文件等子页面归属到“时间地图”
