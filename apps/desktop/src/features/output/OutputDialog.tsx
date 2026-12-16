@@ -1,25 +1,26 @@
 import { FolderOpenOutlined } from "@ant-design/icons";
-import { useQuery } from "@tanstack/react-query";
 import { Alert, App, Button, Flex, Form, Input, Modal, Result, Select, Space, Tag, Typography } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import {
   api,
   errorMessage,
-  inDesktop,
   newId,
   type OutputKind,
   type OutputResult,
   type OutputSource,
   type PickedFolder,
-  queryKeys,
 } from "../../api";
 import { TaskProgress } from "../../components/TaskProgress";
 import { useTask } from "../../hooks/useTask";
 import { t } from "../../locales/zh-CN";
 import { STATUS_COLOR } from "../../pages/BackupsPage";
 
+import type { OutputRoute } from "./routes";
+
 /** 要输出的内容：一个版本或方案；或“并排展开两个方案”。 */
-export type OutputTarget = { mode: "single"; kind: OutputKind; source: OutputSource; label: string } | { mode: "dual" };
+export type OutputTarget =
+  | { mode: "single"; source: OutputSource; label: string }
+  | { mode: "dual"; routes: OutputRoute[] };
 
 /**
  * 展开 / 导出（SRS 3.3.4.3、3.3.4.4）：选择输出位置和文件夹名称，输出后逐项校验；
@@ -39,13 +40,9 @@ export function OutputDialog({
   const [form] = Form.useForm<{ name: string; nameB?: string; schemeA?: string; schemeB?: string }>();
   const [location, setLocation] = useState<PickedFolder | null>(null);
   const [results, setResults] = useState<OutputResult[] | null>(null);
-  const schemes = useQuery({
-    queryKey: queryKeys.schemes(projectId),
-    queryFn: () => api.listSchemes(projectId),
-    enabled: inDesktop && target?.mode === "dual",
-  });
-  const kind: OutputKind = target?.mode === "single" ? target.kind : "expand";
-  const kindLabel = kind === "expand" ? t.output.expand : t.output.export;
+  const dual = target?.mode === "dual";
+  const kind: OutputKind = dual ? "expand" : "export";
+  const schemeOptions = dual ? target.routes : [];
   // biome-ignore lint/correctness/useExhaustiveDependencies: 每次打开生成新的请求标识
   const requestIds = useMemo(() => [newId(), newId()], [target]);
 
@@ -58,16 +55,21 @@ export function OutputDialog({
     if (target.mode === "single") {
       api
         .suggestOutputName(projectId, target.source)
-        .then((n) => form.setFieldValue("name", kind === "expand" ? `${n}${t.output.expandSuffix}` : n))
+        .then((n) => form.setFieldValue("name", n))
         .catch(() => {});
     }
   }, [target]);
 
-  const suggestFor = (field: "name" | "nameB", schemeId: string) =>
+  const suggestFor = (field: "name" | "nameB", schemeId: string) => {
+    const route = schemeOptions.find((item) => item.value === schemeId);
+    if (!route) return;
     api
-      .suggestOutputName(projectId, { kind: "scheme", scheme_id: schemeId })
-      .then((n) => form.setFieldValue(field, n))
+      .suggestOutputName(projectId, route.source)
+      .then((n) => {
+        if (form.getFieldValue(field === "name" ? "schemeA" : "schemeB") === schemeId) form.setFieldValue(field, n);
+      })
       .catch(() => {});
+  };
 
   const pick = async () => {
     try {
@@ -84,16 +86,15 @@ export function OutputDialog({
       return;
     }
     const v = await form.validateFields();
-    const jobs: { source: OutputSource; name: string }[] =
-      target.mode === "single"
-        ? [{ source: target.source, name: v.name }]
-        : [
-            { source: { kind: "scheme", scheme_id: v.schemeA as string }, name: v.name },
-            { source: { kind: "scheme", scheme_id: v.schemeB as string }, name: v.nameB as string },
-          ];
-    if (target.mode === "dual") {
-      if (v.schemeA === v.schemeB) return message.warning(t.output.sameScheme);
-      if (v.name.trim() === v.nameB?.trim()) return message.warning(t.output.sameName);
+    const jobs: { source: OutputSource; name: string }[] = [];
+    if (target.mode === "single") {
+      jobs.push({ source: target.source, name: v.name });
+    } else {
+      const a = target.routes.find((item) => item.value === v.schemeA);
+      const b = target.routes.find((item) => item.value === v.schemeB);
+      if (!a || !b || a === b) return message.warning(t.output.sameScheme);
+      if (!v.nameB || v.name.trim() === v.nameB.trim()) return message.warning(t.output.sameName);
+      jobs.push({ source: a.source, name: v.name }, { source: b.source, name: v.nameB });
     }
     const out: OutputResult[] = [];
     for (const [i, job] of jobs.entries()) {
@@ -130,13 +131,7 @@ export function OutputDialog({
   };
 
   if (!target) return null;
-  const title =
-    target.mode === "dual"
-      ? t.output.dualTitle
-      : kind === "expand"
-        ? t.output.expandTitle(target.label)
-        : t.output.exportTitle(target.label);
-  const schemeOptions = (schemes.data?.schemes ?? []).map((s) => ({ value: s.scheme_id, label: s.name }));
+  const title = target.mode === "dual" ? t.output.dualTitle : t.output.exportTitle(target.label);
   const ok = results?.filter((r) => r.status === "succeeded").length ?? 0;
 
   return (
@@ -159,7 +154,7 @@ export function OutputDialog({
           <Space>
             <Button onClick={onClose}>{t.common.cancel}</Button>
             <Button type="primary" onClick={run} disabled={!location}>
-              {t.output.start(kindLabel)}
+              {dual ? t.output.dualTitle : t.output.export}
             </Button>
           </Space>
         )
@@ -216,7 +211,7 @@ export function OutputDialog({
       ) : (
         <Flex vertical gap={12}>
           <Typography.Paragraph type="secondary" style={{ margin: 0 }}>
-            {target.mode === "dual" ? t.output.dualDesc : kind === "expand" ? t.output.expandDesc : t.output.exportDesc}
+            {dual ? t.output.dualDesc : t.output.exportDesc}
           </Typography.Paragraph>
           <Flex gap={8} align="center" wrap>
             <Typography.Text>{t.output.location}：</Typography.Text>

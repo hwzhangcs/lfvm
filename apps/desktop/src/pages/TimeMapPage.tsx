@@ -246,10 +246,9 @@ export function TimeMapPage() {
               onSetB={() => setPair((p) => ({ ...p, b: node.version_id }))}
               onRestore={() => setRestoring(node)}
               onBranch={() => setBranching(node)}
-              onOutput={(kind) =>
+              onExport={() =>
                 setOutput({
                   mode: "single",
-                  kind,
                   source: { kind: "version", version_id: node.version_id },
                   label: versionLabel(node.seq),
                 })
@@ -321,7 +320,7 @@ function NodeDetails({
   onSetB,
   onRestore,
   onBranch,
-  onOutput,
+  onExport,
 }: {
   map: TimeMap;
   node: MapNode;
@@ -330,7 +329,7 @@ function NodeDetails({
   onSetB: () => void;
   onRestore: () => void;
   onBranch: () => void;
-  onOutput: (kind: "expand" | "export") => void;
+  onExport: () => void;
 }) {
   const schemeIndex = map.schemes.findIndex((s) => s.scheme_id === node.origin_scheme_id);
   const route = node.origin_scheme_name
@@ -382,10 +381,7 @@ function NodeDetails({
           <Button className="wide" icon={<BranchesOutlined />} disabled={off} onClick={onBranch}>
             {t.schemes.createFromNode}
           </Button>
-          <Button icon={<FolderOpenOutlined />} disabled={off} onClick={() => onOutput("expand")}>
-            {t.output.expand}
-          </Button>
-          <Button icon={<ExportOutlined />} disabled={off} onClick={() => onOutput("export")}>
+          <Button className="wide" icon={<ExportOutlined />} disabled={off} onClick={onExport}>
             {t.output.export}
           </Button>
           <Button disabled={off} onClick={onSetA}>

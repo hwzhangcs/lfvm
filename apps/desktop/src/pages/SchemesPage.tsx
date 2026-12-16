@@ -3,7 +3,6 @@ import {
   ColumnWidthOutlined,
   EditOutlined,
   ExportOutlined,
-  FolderOpenOutlined,
   PlusOutlined,
   SwapOutlined,
 } from "@ant-design/icons";
@@ -14,6 +13,7 @@ import { useState } from "react";
 import { api, errorMessage, inDesktop, queryKeys, type SchemeInfo, type SwitchTarget } from "../api";
 import { Page, PageHeader } from "../components/ui";
 import { OutputDialog, type OutputTarget } from "../features/output/OutputDialog";
+import { outputRoutes } from "../features/output/routes";
 import { CreateSchemeModal, RenameSchemeModal, SwitchFlow } from "../features/schemes/SchemeDialogs";
 import { laneColor } from "../features/timemap/layout";
 import { t } from "../locales/zh-CN";
@@ -50,6 +50,7 @@ export function SchemesPage() {
   const [switching, setSwitching] = useState<{ target: SwitchTarget; label: string } | null>(null);
 
   const l = list.data;
+  const routes = outputRoutes(l);
   // 与时间地图使用相同的方案配色
   const colorOf = (schemeId: string) => {
     const i = map.data?.schemes.findIndex((s) => s.scheme_id === schemeId) ?? -1;
@@ -110,64 +111,48 @@ export function SchemesPage() {
     {
       title: "",
       key: "actions",
-      width: 420,
+      width: 320,
       align: "right",
-      render: (_, r) => (
-        <Space size={0}>
-          <Button
-            type="link"
-            icon={<SwapOutlined />}
-            disabled={r.active || (!r.scheme && !l?.default_head)}
-            onClick={() =>
-              setSwitching({
-                target: r.scheme ? { kind: "scheme", scheme_id: r.scheme.scheme_id } : { kind: "default" },
-                label: r.scheme ? t.map.filterScheme(r.name) : t.schemes.defaultHistory,
-              })
-            }
-          >
-            {t.schemes.switch}
-          </Button>
-          {r.scheme && (
-            <Button type="link" icon={<EditOutlined />} onClick={() => setRenaming(r.scheme)}>
-              {t.schemes.rename}
+      render: (_, r) => {
+        const route = routes.find((item) => item.value === r.key);
+        return (
+          <Space size={0}>
+            <Button
+              type="link"
+              icon={<SwapOutlined />}
+              disabled={r.active || (!r.scheme && !l?.default_head)}
+              onClick={() =>
+                setSwitching({
+                  target: r.scheme ? { kind: "scheme", scheme_id: r.scheme.scheme_id } : { kind: "default" },
+                  label: r.scheme ? t.map.filterScheme(r.name) : t.schemes.defaultHistory,
+                })
+              }
+            >
+              {t.schemes.switch}
             </Button>
-          )}
-          {r.scheme && (
-            <>
-              <Button
-                type="link"
-                icon={<FolderOpenOutlined />}
-                onClick={() =>
-                  r.scheme &&
-                  setOutput({
-                    mode: "single",
-                    kind: "expand",
-                    source: { kind: "scheme", scheme_id: r.scheme.scheme_id },
-                    label: t.map.filterScheme(r.name),
-                  })
-                }
-              >
-                {t.output.expand}
+            {r.scheme && (
+              <Button type="link" icon={<EditOutlined />} onClick={() => setRenaming(r.scheme)}>
+                {t.schemes.rename}
               </Button>
-              <Button
-                type="link"
-                icon={<ExportOutlined />}
-                onClick={() =>
-                  r.scheme &&
-                  setOutput({
-                    mode: "single",
-                    kind: "export",
-                    source: { kind: "scheme", scheme_id: r.scheme.scheme_id },
-                    label: t.map.filterScheme(r.name),
-                  })
-                }
-              >
-                {t.output.export}
-              </Button>
-            </>
-          )}
-        </Space>
-      ),
+            )}
+            <Button
+              type="link"
+              icon={<ExportOutlined />}
+              disabled={!route}
+              onClick={() =>
+                route &&
+                setOutput({
+                  mode: "single",
+                  source: route.source,
+                  label: r.scheme ? t.map.filterScheme(r.name) : r.name,
+                })
+              }
+            >
+              {t.output.export}
+            </Button>
+          </Space>
+        );
+      },
     },
   ];
 
@@ -180,8 +165,8 @@ export function SchemesPage() {
           <Space>
             <Button
               icon={<ColumnWidthOutlined />}
-              disabled={(l?.schemes.length ?? 0) < 2}
-              onClick={() => setOutput({ mode: "dual" })}
+              disabled={routes.length < 2}
+              onClick={() => setOutput({ mode: "dual", routes })}
             >
               {t.output.dualTitle}
             </Button>
