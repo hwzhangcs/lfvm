@@ -607,3 +607,28 @@ pub async fn clear_storage(
 ) -> Result<ClearResult, CoreError> {
     blocking(&state, move |core| core.clear_storage(&project_id, &request)).await
 }
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_format_plugins(state: State<'_, AppState>) -> Result<Vec<lfvm_core::formats::PluginInfo>, CoreError> {
+    blocking(&state, Core::list_format_plugins).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_format_plugin_enabled(
+    state: State<'_, AppState>,
+    id: String,
+    enabled: bool,
+) -> Result<lfvm_core::formats::PluginInfo, CoreError> {
+    blocking(&state, move |core| core.set_format_plugin_enabled(&id, enabled)).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn test_format_plugin(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<lfvm_core::compare::FileDiff, CoreError> {
+    blocking(&state, move |core| core.test_format_plugin(&id)).await
+}

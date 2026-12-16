@@ -7,6 +7,38 @@
  * 2. 以后增加其他语言时只需新增一个同结构的文件。
  */
 export const zhCN = {
+  plugins: {
+    title: "插件仓库",
+    sub: "管理本机的文件预览与版本比较。设置对本地所有项目生效。",
+    local: "内置 · 离线运行",
+    catalog: "格式插件",
+    api: "开发接口",
+    demo: "运行样例",
+    manifest: "查看清单",
+    raw: "接口返回",
+    visual: "差异预览",
+    enabled: "已启用",
+    disabled: "未启用",
+    toggle: (name: string) => `切换 ${name} 插件`,
+    count: (active: number, total: number) => `已启用 ${active} / ${total}`,
+    docx: "提取 Word 标题、段落与普通表格行。停用后只显示文件变化。",
+    tsvScope: "按换行和制表符拆分，不处理引号转义或跨行字段。",
+    tsv: "按行比较制表符分隔的表格，保留空单元格。停用后使用文本视图。",
+    fallback: "按文档块预览与比较历史文件。",
+    note: "样例仅使用内置数据。停用插件不会影响原件、保存或导出。",
+    preview: "预览",
+    diff: "版本比较",
+    loading: "正在读取插件",
+    help: "可在桌面应用中调用以下接口。样例使用内置文档，无需打开项目。",
+    contract: "Rust 解析接口",
+    client: "TypeScript 桌面接口",
+    example: "调用示例",
+    integration:
+      "解析器接收校验后的字节，返回有序内容块。将实现和样例注册到 formats/catalog.rs 后重新构建。当前只加载随应用编译的插件。",
+    search: "搜索名称或扩展名",
+    empty: "没有匹配的插件",
+    retry: "重新加载",
+  },
   app: {
     title: "本地文件版本管理",
     browserOnly: "当前在浏览器中预览界面，读写文件的功能需要在桌面程序中使用。",

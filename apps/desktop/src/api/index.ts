@@ -47,6 +47,7 @@ export type {
   OutputSource,
   PickedFolder,
   PlanItem,
+  PluginInfo,
   PreviewContent,
   ProgressEvent,
   ProjectOverview,
@@ -77,11 +78,17 @@ export type {
 /** 是否运行在桌面程序中（否则是在浏览器里预览界面）。 */
 export const inDesktop = isTauri();
 
+/** 插件仓库与文档读取的桌面接口，签名跟随 Rust 生成的绑定。 */
+export type FormatPluginAPI = Pick<
+  typeof commands,
+  "listFormatPlugins" | "setFormatPluginEnabled" | "testFormatPlugin" | "previewFile" | "diffFile"
+>;
 export const api = commands;
 export const appEvents = events;
 
 /** 统一的查询键，便于操作完成后刷新相关数据。 */
 export const queryKeys = {
+  plugins: ["plugins"] as const,
   appInfo: ["app-info"] as const,
   projects: ["projects"] as const,
   overview: (projectId: string) => ["overview", projectId] as const,

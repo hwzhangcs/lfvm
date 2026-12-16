@@ -1105,3 +1105,41 @@ body {
 .lf-word-block .lf-word-row span + span {
   border-inline-start: 1px solid var(--ant-color-border);
 }
+
+.lf-plugin-home {
+  background: var(--ant-color-bg-container);
+  border-radius: 18px;
+  box-shadow: var(--lf-panel-shadow);
+}
+.lf-plugin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(350px, 100%), 1fr));
+  gap: 16px;
+}
+.lf-plugin-grid .ant-card {
+  background: linear-gradient(145deg, #8193fe0e, transparent);
+  box-shadow: var(--lf-panel-shadow);
+}
+.lf-plugin-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  font-size: 24px;
+  color: white;
+  background: linear-gradient(140deg, #3dbea1, #097763);
+}
+.lf-plugin-icon.docx {
+  background: linear-gradient(140deg, #619bff, #2843be);
+}
+.lf-plugin-code {
+  margin: 0;
+  max-height: 360px;
+  overflow: auto;
+  background: #101b36;
+  color: #deebff;
+  padding: 16px;
+  border-radius: 12px;
+  font: 13px / 1.75 var(--ant-font-family-code);
+}

@@ -45,6 +45,9 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         .error_handling(ErrorHandlingMode::Throw)
         .commands(collect_commands![
             commands::app_info,
+            commands::list_format_plugins,
+            commands::set_format_plugin_enabled,
+            commands::test_format_plugin,
             commands::list_projects,
             commands::pick_folder,
             commands::check_add_project,

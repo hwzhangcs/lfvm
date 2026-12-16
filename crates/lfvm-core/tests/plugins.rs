@@ -1,0 +1,68 @@
+use lfvm_core::{
+    Core,
+    compare::{FileDiff, LineTag},
+    content::{PreviewContent, SourceRef},
+    formats::DocumentBlock,
+    new_id,
+    progress::NoProgress,
+    version::SaveRequest,
+};
+use std::fs;
+
+#[test]
+fn catalog_runs_local_examples_and_rejects_unknown_ids() {
+    let temp = tempfile::tempdir().unwrap();
+    let core = Core::open(temp.path()).unwrap();
+    let plugins = core.list_format_plugins().unwrap();
+    assert!(plugins.iter().any(|p| p.id == "lfvm.docx" && p.enabled));
+    assert!(plugins.iter().any(|p| p.id == "lfvm.tsv" && !p.enabled));
+    for p in plugins {
+        let FileDiff::Document { format, changes, .. } = core.test_format_plugin(&p.id).unwrap() else { panic!() };
+        assert_eq!(p.extension, format);
+        assert!(changes.iter().any(|c| c.tag == LineTag::Insert));
+        assert!(changes.iter().any(|c| c.tag == LineTag::Delete));
+    }
+    assert!(core.set_format_plugin_enabled("unknown", true).is_err());
+    assert!(core.test_format_plugin("unknown").is_err());
+}
+
+#[test]
+fn plugin_selection_survives_restart_and_changes_both_read_paths() {
+    let temp = tempfile::tempdir().unwrap();
+    let work = temp.path().join("work");
+    fs::create_dir(&work).unwrap();
+    let db = temp.path().join("history");
+    let core = Core::open(&db).unwrap();
+    let pid = core.add_project(&work, None).unwrap().project_id;
+    let name = "数据.TSV";
+    let mut versions = Vec::new();
+    for n in ["80", "126"] {
+        fs::write(work.join(name), format!("问卷\t\t{n}\r\n")).unwrap();
+        fs::write(work.join("报告.docx"), include_bytes!("../src/formats/examples/V1.docx")).unwrap();
+        versions.push(
+            core.save_version(
+                &SaveRequest { project_id: pid.clone(), request_id: new_id(), name: n.into(), note: String::new() },
+                &NoProgress,
+            )
+            .unwrap()
+            .version_id,
+        );
+    }
+    let v = SourceRef::Version { version_id: versions[0].clone() };
+    let preview = |core: &Core, path: &str| core.preview_file(&pid, &v, path).unwrap().content;
+    let diff = |core: &Core, path: &str| core.diff_file(&pid, &versions[0], &versions[1], path).unwrap();
+    assert!(matches!(preview(&core, name), PreviewContent::Text { .. }));
+    assert!(matches!(diff(&core, name), FileDiff::Text { .. }));
+    core.set_format_plugin_enabled("lfvm.tsv", true).unwrap();
+    core.set_format_plugin_enabled("lfvm.docx", false).unwrap();
+    drop(core);
+    let core = Core::open(db).unwrap();
+    let PreviewContent::Document { blocks, .. } = preview(&core, name) else { panic!() };
+    assert_eq!(blocks, vec![DocumentBlock::Row { cells: vec!["问卷".into(), "".into(), "80".into()] }]);
+    assert!(matches!(diff(&core, name), FileDiff::Document { .. }));
+    assert!(matches!(preview(&core, "报告.docx"), PreviewContent::Unsupported { .. }));
+    assert!(matches!(diff(&core, "报告.docx"), FileDiff::Unsupported { .. }));
+    core.set_format_plugin_enabled("lfvm.docx", true).unwrap();
+    assert!(matches!(preview(&core, "报告.docx"), PreviewContent::Document { .. }));
+    assert!(!core.current_changes(&pid, &NoProgress).unwrap().has_changes);
+}

@@ -1,10 +1,54 @@
-# LFVM 格式插件仓库设计草案
+# LFVM 本地插件仓库与 API v1
+
+## 使用插件仓库
+
+从首页右上角或项目左侧打开「插件仓库」。在「格式插件」中搜索名称或扩展名，点「运行样例」可直接对比两份内置数据并查看 JSON。点「查看清单」可查看 ID、版本、接口版本、扩展名、输入上限、能力和启用状态。插件开关影响当前历史库中的所有项目，重启有效。开关不改变原件、保存方式或导出结果。
+
+| 插件 ID | 默认状态 | 启用后 | 停用后 |
+| --- | --- | --- | --- |
+| lfvm.docx | 启用 | 标题、段落和普通表格行 | 文件级变化 |
+| lfvm.tsv | 停用 | 每行一块，按制表符分格 | 通用文本预览和逐行比较 |
+
+TSV 使用既有文本解码，保留空单元格，不处理引号、转义或多行字段。最多 10 MiB、5000 行、每行 128 列、总计 20000 格。
+
+## 桌面接口
+
+在应用前端通过 `apps/desktop/src/api/index.ts` 导入 `api` 和 `FormatPluginAPI`。调用返回 Promise，异常按 CoreError 处理。以下代码可放在 src/pages 下的异步函数中。
+
+```ts
+import { api, type FormatPluginAPI } from "../api"
+
+async function inspect(client: FormatPluginAPI = api) {
+  const plugins = await client.listFormatPlugins()
+  const sample = await client.testFormatPlugin("lfvm.docx")
+  if (sample.kind === "document") console.table(sample.changes)
+  return plugins
+}
+```
+
+| TypeScript | Tauri 命令 | 结果 |
+| --- | --- | --- |
+| listFormatPlugins() | list_format_plugins | PluginInfo[] |
+| setFormatPluginEnabled(id, enabled) | set_format_plugin_enabled | 更新后的 PluginInfo |
+| testFormatPlugin(id) | test_format_plugin | 使用内置样例产生 FileDiff，无需启用 |
+| previewFile(projectId, source, path) | preview_file | 历史 FilePreview |
+| diffFile(projectId, versionA, versionB, path) | diff_file | 指定相对路径的 FileDiff |
+
+只有注册表内的 ID 可以调用。source 为版本或安全备份，path 使用项目内相对路径。格式插件停用后，读取调用回到原有通用路径。界面会清除预览和比较缓存。
+
+## 在源码中接入解析器
+
+1. 在 crates/lfvm-core/src/formats 下添加解析模块，定义符合 `Extract = fn(&[u8]) -> Result<Vec<DocumentBlock>, String>` 的函数。参考 tsv.rs。按原始顺序返回 Heading、Paragraph 或 Row，不读项目路径，限制输出规模。
+2. 在 formats.rs 声明模块，向 formats/catalog.rs 的 FORMATS 添加唯一 ID、扩展名、名称、字节上限、默认状态、函数和两份有变化的内置样例。宿主负责内容校验、比较和渲染。
+3. 添加界面中文说明，运行 `cargo test --locked -p lfvm-core --test plugins` 并重新构建。改变公开类型时用 `cargo test -p lfvm-desktop --lib export_bindings` 刷新绑定。
+
+接口 v1 仅随主程序编译。插件是受信任的 Rust 代码，没有为第三方二进制提供沙箱。当前无远程下载、独立安装或任意脚本执行入口。
 
 ## 已实现的 DOCX 首版
 
 在时间地图选中版本，打开「查看文件」并选中 .docx。也可以选两个版本进行比较，切换「对比」「A 原文」「B 原文」和「只看改动」。比较按段落、常见标题和普通表格行进行，替换一块显示为删除旧块和插入新块。文件变化但提取结果相同时单独提示。A、B 原文指提取到的内容。精确排版、图片、批注、嵌套表格和修订历史未还原。
 
-当前内置注册表位于 crates/lfvm-core/src/formats.rs。按扩展名查找解析器，读取并校验对象，在内存中处理 DOCX 的 word/document.xml。仅支持 UTF-8 主文档。压缩文件上限 20 MiB，包内条目最多 2048，正文 XML 上限 4 MiB，最多 5000 块。不可处理时保留文件变化和原因。预览和比较不会写回原件。第三方插件安装和独立仓库仍在规划中。
+当前内置注册表位于 crates/lfvm-core/src/formats/catalog.rs。按扩展名查找解析器，读取并校验对象，在内存中处理 DOCX 的 word/document.xml。仅支持 UTF-8 主文档。压缩文件上限 20 MiB，包内条目最多 2048，正文 XML 上限 4 MiB，最多 5000 块。不可处理时保留文件变化和原因。预览和比较不会写回原件。第三方插件安装和独立仓库仍在规划中。
 
 运行 `cargo test --locked -p lfvm-core --test docx` 可验证历史预览、正反向比较、单侧缺失、仅加粗、异常输入及逐字节导出。下文为扩展规划，包含尚未实现的能力。
 

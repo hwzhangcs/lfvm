@@ -8,6 +8,9 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 /** Commands */
 export const commands = {
 	appInfo: () => __TAURI_INVOKE<AppInfo>("app_info"),
+	listFormatPlugins: () => __TAURI_INVOKE<PluginInfo[]>("list_format_plugins"),
+	setFormatPluginEnabled: (id: string, enabled: boolean) => __TAURI_INVOKE<PluginInfo>("set_format_plugin_enabled", { id, enabled }),
+	testFormatPlugin: (id: string) => __TAURI_INVOKE<FileDiff>("test_format_plugin", { id }),
 	listProjects: () => __TAURI_INVOKE<ProjectSummary[]>("list_projects"),
 	/**  弹出系统的“选择文件夹”对话框。用户取消时返回 null。 */
 	pickFolder: (purpose: FolderPurpose) => __TAURI_INVOKE<{
@@ -531,6 +534,17 @@ export type PlanItem = {
 	after_size: number | null,
 	/**  属于“文件↔文件夹”类型变化。 */
 	type_change: boolean,
+};
+
+export type PluginInfo = {
+	id: string,
+	name: string,
+	version: string,
+	api_version: number,
+	extension: string,
+	max_bytes: number,
+	capabilities: string[],
+	enabled: boolean,
 };
 
 export type PreviewContent = { kind: "text"; text: string; encoding: string } | 

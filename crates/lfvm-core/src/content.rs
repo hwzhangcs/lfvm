@@ -380,7 +380,7 @@ impl Core {
         };
         let size = rec.size.unwrap_or(0);
         let store = ObjectStore::new(&self.project_store_dir(project_id));
-        let content = match crate::formats::find(&rec.rel) {
+        let content = match self.active_format(&rec.rel)? {
             Some(f) => f.preview(&store, &hash),
             None => preview_object(&store, &hash, size),
         };

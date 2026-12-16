@@ -1,4 +1,5 @@
 import {
+  AppstoreOutlined,
   ClockCircleOutlined,
   DeleteOutlined,
   FileSearchOutlined,
@@ -111,6 +112,9 @@ export function ProjectListPage() {
       <div className="lf-home-inner lf-fade">
         <div className="lf-home-top">
           <Brand />
+          <Button icon={<AppstoreOutlined />} onClick={() => navigate({ to: "/plugins" })}>
+            {t.plugins.title}
+          </Button>
         </div>
         <div className="lf-hero">
           <div>

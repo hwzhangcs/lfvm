@@ -178,7 +178,7 @@ impl Core {
             return Err(CoreError::new(ErrorCode::NotFound, "两个版本中都没有这个文件").with_path(path));
         }
         let store = ObjectStore::new(&self.project_store_dir(project_id));
-        if let Some(format) = crate::formats::find(path) {
+        if let Some(format) = self.active_format(path)? {
             return Ok(format.compare(&store, fa.as_deref(), fb.as_deref()));
         }
         Ok(diff_objects(&store, fa.as_deref(), fb.as_deref()))

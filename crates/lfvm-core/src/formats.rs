@@ -1,10 +1,13 @@
 //! 只读格式扩展。解析器只收到校验后的字节，不接触项目目录、数据库或网络。
+mod catalog;
 mod docx;
+mod tsv;
 use crate::{
     compare::{DIFF_TIMEOUT, FileDiff, LineTag},
     content::{PreviewContent, read_object},
     store::ObjectStore,
 };
+pub use catalog::{Extract, PluginInfo};
 use serde::Serialize;
 use similar::{Algorithm, ChangeTag, capture_diff_slices_deadline};
 use std::time::Instant;
@@ -28,15 +31,13 @@ pub struct BlockChange {
 }
 
 pub(crate) struct Format {
+    id: &'static str,
+    name: &'static str,
     extension: &'static str,
     limit: u64,
-    extract: fn(&[u8]) -> Result<Vec<DocumentBlock>, String>,
-}
-const FORMATS: &[Format] = &[Format { extension: "docx", limit: 20 * 1024 * 1024, extract: docx::extract }];
-
-pub(crate) fn find(path: &str) -> Option<&'static Format> {
-    let ext = std::path::Path::new(path).extension()?.to_str()?;
-    FORMATS.iter().find(|f| ext.eq_ignore_ascii_case(f.extension))
+    default_enabled: bool,
+    extract: Extract,
+    examples: [&'static [u8]; 2],
 }
 impl Format {
     fn load(&self, store: &ObjectStore, hash: &str) -> Result<Vec<DocumentBlock>, String> {
