@@ -4,7 +4,7 @@ use crate::{Core, CoreError, CoreResult, ErrorCode, compare::FileDiff};
 use serde::Serialize;
 use std::{fs, path::PathBuf};
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct PluginInfo {
     pub id: String,
@@ -15,12 +15,13 @@ pub struct PluginInfo {
     pub max_bytes: u32,
     pub capabilities: Vec<String>,
     pub enabled: bool,
+    pub external: bool,
 }
 
 /// 内置格式接口 v1。解析器的输入是已校验的内容，输出由宿主统一展示与比较。
 pub type Extract = fn(&[u8]) -> Result<Vec<DocumentBlock>, String>;
 
-const FORMATS: &[Format] = &[
+pub(super) const FORMATS: &[Format] = &[
     Format {
         id: "lfvm.docx",
         name: "Word",
@@ -68,16 +69,19 @@ impl Format {
             max_bytes: self.limit as u32,
             capabilities: vec!["preview".into(), "diff".into()],
             enabled: self.enabled(core)?,
+            external: false,
         })
     }
 }
 
 impl Core {
     pub fn list_format_plugins(&self) -> CoreResult<Vec<PluginInfo>> {
-        FORMATS.iter().map(|p| p.info(self)).collect()
+        let mut list = FORMATS.iter().map(|p| p.info(self)).collect::<CoreResult<Vec<_>>>()?;
+        list.extend(self.external_plugins()?);
+        Ok(list)
     }
     pub fn set_format_plugin_enabled(&self, id: &str, enabled: bool) -> CoreResult<PluginInfo> {
-        let plugin = by_id(id)?;
+        let Ok(plugin) = by_id(id) else { return self.set_external(id, enabled) };
         let path = plugin.setting(self);
         let tmp = self.data_dir().join(format!("{}.tmp", crate::new_id()));
         fs::write(&tmp, if enabled { b"1" } else { b"0" })
@@ -90,7 +94,7 @@ impl Core {
     }
     /// 仅运行插件自带的示例，不访问用户项目。允许先试用再启用。
     pub fn test_format_plugin(&self, id: &str) -> CoreResult<FileDiff> {
-        let p = by_id(id)?;
+        let Ok(p) = by_id(id) else { return self.external_example(id) };
         let invalid = |reason: String| CoreError::new(ErrorCode::InvalidInput, reason);
         let [a, b] = p.examples;
         let old = (p.extract)(a).map_err(invalid)?;
@@ -101,9 +105,11 @@ impl Core {
             file_changed: a != b,
         })
     }
-    pub(crate) fn active_format(&self, path: &str) -> CoreResult<Option<&'static Format>> {
+    pub(crate) fn active_format(&self, path: &str) -> CoreResult<Option<super::Reader>> {
         let Some(ext) = std::path::Path::new(path).extension().and_then(|s| s.to_str()) else { return Ok(None) };
-        let Some(p) = FORMATS.iter().find(|p| ext.eq_ignore_ascii_case(p.extension)) else { return Ok(None) };
-        Ok(p.enabled(self)?.then_some(p))
+        let Some(p) = FORMATS.iter().find(|p| ext.eq_ignore_ascii_case(p.extension)) else {
+            return Ok(self.external_package(&ext.to_ascii_lowercase(), true)?.map(super::Reader::External));
+        };
+        Ok(p.enabled(self)?.then_some(super::Reader::Builtin(p)))
     }
 }

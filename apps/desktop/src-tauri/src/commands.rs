@@ -632,3 +632,55 @@ pub async fn test_format_plugin(
 ) -> Result<lfvm_core::compare::FileDiff, CoreError> {
     blocking(&state, move |core| core.test_format_plugin(&id)).await
 }
+
+/// 只在用户选定的路径读取一次，确认时使用同一份内容。
+#[tauri::command]
+#[specta::specta]
+pub async fn pick_format_plugin(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Option<lfvm_core::formats::PluginCandidate>, CoreError> {
+    use lfvm_core::formats::MAX_PACKAGE_BYTES;
+    use std::io::Read;
+    state.pending_plugin.lock().unwrap_or_else(|e| e.into_inner()).take();
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog().file().set_title("选择 LFVM 插件包").add_filter("LFVM", &["lfvm-plugin"]).blocking_pick_file()
+    })
+    .await
+    .map_err(|e| CoreError::new(ErrorCode::Internal, e.to_string()))?;
+    let Some(fp) = picked else { return Ok(None) };
+    let path = fp.into_path().map_err(|e| CoreError::new(ErrorCode::InvalidPath, e.to_string()))?;
+    let (candidate, bytes) = blocking(&state, move |core| {
+        if !path.is_file() {
+            return Err(CoreError::new(ErrorCode::InvalidInput, "请选择普通插件文件"));
+        }
+        let mut bytes = Vec::new();
+        std::fs::File::open(path)?.take(MAX_PACKAGE_BYTES as u64 + 1).read_to_end(&mut bytes)?;
+        Ok((core.inspect_format_plugin(&bytes)?, bytes))
+    })
+    .await?;
+    *state.pending_plugin.lock().unwrap_or_else(|e| e.into_inner()) = Some((candidate.clone(), bytes));
+    Ok(Some(candidate))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn install_format_plugin(
+    state: State<'_, AppState>,
+    sha256: String,
+) -> Result<lfvm_core::formats::PluginInfo, CoreError> {
+    let (c, bytes) = state
+        .pending_plugin
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take()
+        .filter(|(candidate, _)| candidate.sha256 == sha256)
+        .ok_or_else(|| CoreError::new(ErrorCode::InvalidInput, "待安装插件已变更，请重新选择"))?;
+    blocking(&state, move |core| core.install_format_plugin(&bytes, c.installed_version.as_deref())).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn uninstall_format_plugin(state: State<'_, AppState>, id: String) -> Result<(), CoreError> {
+    blocking(&state, move |core| core.uninstall_format_plugin(&id)).await
+}

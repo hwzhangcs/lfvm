@@ -20,7 +20,8 @@ function Block({ block }: { block: DocumentBlock }) {
 function Scope({ format }: { format: string }) {
   return (
     <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-      <Tag color="blue">{format.toUpperCase()}</Tag> {format === "tsv" ? t.plugins.tsvScope : t.document.scope}
+      <Tag color="blue">{format.toUpperCase()}</Tag>{" "}
+      {format === "tsv" ? t.plugins.tsvScope : format === "docx" ? t.document.scope : t.plugins.externalScope}
     </Typography.Text>
   );
 }

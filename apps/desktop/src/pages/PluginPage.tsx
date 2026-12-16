@@ -1,14 +1,16 @@
 import {
+  ApiOutlined,
   AppstoreOutlined,
   ArrowLeftOutlined,
   CodeOutlined,
   FileWordFilled,
   PlayCircleOutlined,
   TableOutlined,
+  UploadOutlined,
 } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Alert, Button, Card, Empty, Flex, Input, Modal, Skeleton, Switch, Tabs, Tag, Typography } from "antd";
+import { Alert, App, Button, Card, Empty, Flex, Input, Modal, Skeleton, Switch, Tabs, Tag, Typography } from "antd";
 import { useState } from "react";
 import { api, errorMessage, inDesktop, type PluginInfo, queryKeys } from "../api";
 import { DiffView } from "../components/DiffView";
@@ -17,6 +19,9 @@ import { t } from "../locales/zh-CN";
 
 const l = t.plugins;
 const clientApi = `interface FormatPluginAPI {
+  pickFormatPlugin(): Promise<PluginCandidate | null>
+  installFormatPlugin(sha256: string): Promise<PluginInfo>
+  uninstallFormatPlugin(id: string): Promise<null>
   listFormatPlugins(): Promise<PluginInfo[]>
   setFormatPluginEnabled(id: string, enabled: boolean): Promise<PluginInfo>
   testFormatPlugin(id: string): Promise<FileDiff>
@@ -53,6 +58,14 @@ const plugins = await api.listFormatPlugins()
 const result = await api.testFormatPlugin("lfvm.docx")
 if (result.kind === "document") console.table(result.changes)`}
       />
+      <Code
+        title={l.wasm}
+        text={`(export "memory" (memory 0))
+(func (export "alloc") (param i32) (result i32))
+(func (export "extract") (param i32 i32) (result i64))
+
+[{"kind":"heading","text":"room"},{"kind":"row","cells":["chairs","80"]}]`}
+      />
       <Code title={l.contract} text={rustApi} />
       <Typography.Paragraph>{l.integration}</Typography.Paragraph>
     </Flex>
@@ -60,7 +73,7 @@ if (result.kind === "document") console.table(result.changes)`}
 }
 function Demo({ plugin }: { plugin: PluginInfo }) {
   const result = useQuery({
-    queryKey: ["plugin-demo", plugin.id],
+    queryKey: ["plugin-demo", plugin.id, plugin.version],
     queryFn: () => api.testFormatPlugin(plugin.id),
     gcTime: 0,
   });
@@ -90,6 +103,60 @@ function Catalog({ plugins }: { plugins: PluginInfo[] }) {
   const [detail, setDetail] = useState<{ id: string; demo: boolean } | null>(null);
   const selected = plugins.find((p) => p.id === detail?.id);
   const client = useQueryClient();
+  const { modal, message } = App.useApp();
+  const refresh = async () => {
+    setSearch("");
+    await Promise.all([
+      client.invalidateQueries({ queryKey: queryKeys.plugins }),
+      ...["preview", "diff", "plugin-demo"].map((k) => client.resetQueries({ queryKey: [k] })),
+    ]);
+  };
+  const change = useMutation({
+    mutationFn: async (action: { type: "pick"; target?: PluginInfo } | { type: "remove"; target: PluginInfo }) => {
+      if (action.type === "remove") {
+        const ok = await modal.confirm({
+          title: l.removeTitle(action.target.name),
+          content: l.removeHint,
+          okText: l.uninstall,
+          okButtonProps: { danger: true },
+        });
+        if (!ok) return;
+        await api.uninstallFormatPlugin(action.target.id);
+        message.success(l.removed);
+      } else {
+        const candidate = await api.pickFormatPlugin();
+        if (!candidate) return;
+        const p = candidate.info;
+        if (action.target && action.target.id !== p.id) throw new Error(l.wrongId);
+        const old = candidate.installed_version;
+        const ok = await modal.confirm({
+          width: 540,
+          title: old ? l.replace : l.confirm,
+          okText: old ? l.update : l.install,
+          content: (
+            <Flex vertical gap={10}>
+              <Typography.Text strong>
+                {p.name} · {p.id} · .{p.extension}
+              </Typography.Text>
+              <div>
+                {old ? `v${old} → ` : ""}v{p.version} · API {p.api_version} · {l.packageLimit(p.max_bytes / 1024)}
+              </div>
+              <div>{l.sandbox}</div>
+              {!p.enabled && <Typography.Text type="warning">{l.keptOff}</Typography.Text>}
+              <Typography.Text style={{ overflowWrap: "anywhere", fontSize: 12 }} copyable={{ text: candidate.sha256 }}>
+                SHA-256 · {candidate.sha256}
+              </Typography.Text>
+              <Alert type="warning" title={l.trust} />
+            </Flex>
+          ),
+        });
+        if (!ok) return;
+        const installed = await api.installFormatPlugin(candidate.sha256);
+        message.success(l.done(installed.name, installed.version));
+      }
+      await refresh();
+    },
+  });
   const toggle = useMutation({
     mutationFn: (p: PluginInfo) => api.setFormatPluginEnabled(p.id, !p.enabled),
     onSuccess: async (p) => {
@@ -97,6 +164,7 @@ function Catalog({ plugins }: { plugins: PluginInfo[] }) {
       await Promise.all(["preview", "diff"].map((k) => client.resetQueries({ queryKey: [k] })));
     },
   });
+  const busy = change.isPending || toggle.isPending;
   const matches = plugins.filter((p) =>
     [p.name, p.id, p.extension].join(" ").toLowerCase().includes(search.trim().toLowerCase()),
   );
@@ -110,10 +178,22 @@ function Catalog({ plugins }: { plugins: PluginInfo[] }) {
           onChange={(e) => setSearch(e.target.value)}
           style={{ width: 280, maxWidth: "100%" }}
         />
-        <Typography.Text type="secondary">
-          {l.count(plugins.filter((p) => p.enabled).length, plugins.length)}
-        </Typography.Text>
+        <Flex align="center" gap={12} wrap>
+          <Typography.Text type="secondary">
+            {l.count(plugins.filter((p) => p.enabled).length, plugins.length)}
+          </Typography.Text>
+          <Button
+            type="primary"
+            icon={<UploadOutlined />}
+            disabled={busy}
+            title={l.importHint}
+            onClick={() => change.mutate({ type: "pick" })}
+          >
+            {l.importLabel}
+          </Button>
+        </Flex>
       </Flex>
+      {change.error && <Alert type="error" showIcon title={errorMessage(change.error)} />}
       {toggle.error && <Alert type="error" title={errorMessage(toggle.error)} />}
       {!matches.length && <Empty description={l.empty} />}
       <div className="lf-plugin-grid">
@@ -122,7 +202,7 @@ function Catalog({ plugins }: { plugins: PluginInfo[] }) {
             <Flex vertical gap={16}>
               <Flex gap={10} align="center" wrap>
                 <span className={`lf-plugin-icon ${p.extension}`}>
-                  {p.extension === "docx" ? <FileWordFilled /> : <TableOutlined />}
+                  {p.external ? <ApiOutlined /> : p.extension === "docx" ? <FileWordFilled /> : <TableOutlined />}
                 </span>
                 <div style={{ flex: 1 }}>
                   <Typography.Text strong style={{ fontSize: 17 }}>
@@ -137,7 +217,7 @@ function Catalog({ plugins }: { plugins: PluginInfo[] }) {
                   <Switch
                     aria-label={l.toggle(p.name)}
                     checked={p.enabled}
-                    disabled={toggle.isPending}
+                    disabled={busy}
                     loading={toggle.isPending && toggle.variables.id === p.id}
                     onChange={() => toggle.mutate(p)}
                   />
@@ -147,11 +227,12 @@ function Catalog({ plugins }: { plugins: PluginInfo[] }) {
                 {p.extension === "docx" ? l.docx : p.extension === "tsv" ? l.tsv : l.fallback}
               </Typography.Text>
               <Flex wrap gap={5}>
+                <Tag color={p.external ? "purple" : "default"}>{p.external ? l.external : l.builtin}</Tag>
                 <Tag color="blue">.{p.extension}</Tag>
                 {p.capabilities.map((c) => (
                   <Tag key={c}>{c === "preview" ? l.preview : c === "diff" ? l.diff : c}</Tag>
                 ))}
-                <Tag>{p.max_bytes / 1048576} MiB</Tag>
+                <Tag>{p.max_bytes >= 1048576 ? `${p.max_bytes / 1048576} MiB` : `${p.max_bytes / 1024} KiB`}</Tag>
               </Flex>
               <Flex wrap gap={8}>
                 <Button
@@ -164,6 +245,16 @@ function Catalog({ plugins }: { plugins: PluginInfo[] }) {
                 <Button icon={<CodeOutlined />} onClick={() => setDetail({ id: p.id, demo: false })}>
                   {l.manifest}
                 </Button>
+                {p.external && (
+                  <>
+                    <Button disabled={busy} onClick={() => change.mutate({ type: "pick", target: p })}>
+                      {l.update}
+                    </Button>
+                    <Button danger disabled={busy} onClick={() => change.mutate({ type: "remove", target: p })}>
+                      {l.uninstall}
+                    </Button>
+                  </>
+                )}
               </Flex>
             </Flex>
           </Card>

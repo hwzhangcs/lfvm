@@ -9,6 +9,14 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 export const commands = {
 	appInfo: () => __TAURI_INVOKE<AppInfo>("app_info"),
 	listFormatPlugins: () => __TAURI_INVOKE<PluginInfo[]>("list_format_plugins"),
+	/**  只在用户选定的路径读取一次，确认时使用同一份内容。 */
+	pickFormatPlugin: () => __TAURI_INVOKE<{
+	info: PluginInfo,
+	sha256: string,
+	installed_version: string | null,
+} | null>("pick_format_plugin"),
+	installFormatPlugin: (sha256: string) => __TAURI_INVOKE<PluginInfo>("install_format_plugin", { sha256 }),
+	uninstallFormatPlugin: (id: string) => __TAURI_INVOKE<null>("uninstall_format_plugin", { id }),
 	setFormatPluginEnabled: (id: string, enabled: boolean) => __TAURI_INVOKE<PluginInfo>("set_format_plugin_enabled", { id, enabled }),
 	testFormatPlugin: (id: string) => __TAURI_INVOKE<FileDiff>("test_format_plugin", { id }),
 	listProjects: () => __TAURI_INVOKE<ProjectSummary[]>("list_projects"),
@@ -536,6 +544,12 @@ export type PlanItem = {
 	type_change: boolean,
 };
 
+export type PluginCandidate = {
+	info: PluginInfo,
+	sha256: string,
+	installed_version: string | null,
+};
+
 export type PluginInfo = {
 	id: string,
 	name: string,
@@ -545,6 +559,7 @@ export type PluginInfo = {
 	max_bytes: number,
 	capabilities: string[],
 	enabled: boolean,
+	external: boolean,
 };
 
 export type PreviewContent = { kind: "text"; text: string; encoding: string } | 

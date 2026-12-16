@@ -1,8 +1,12 @@
 # LFVM 本地插件仓库与 API v1
 
+## 外部插件
+
+在插件仓库点「导入插件」，选择 .lfvm-plugin 包，核对清单和摘要后安装。使用插件卡片更新或卸载。支持离线 WebAssembly 解析器，详见[包格式、执行接口与示例工程](../plugins/README.md)。
+
 ## 使用插件仓库
 
-从首页右上角或项目左侧打开「插件仓库」。在「格式插件」中搜索名称或扩展名，点「运行样例」可直接对比两份内置数据并查看 JSON。点「查看清单」可查看 ID、版本、接口版本、扩展名、输入上限、能力和启用状态。插件开关影响当前历史库中的所有项目，重启有效。开关不改变原件、保存方式或导出结果。
+从首页右上角或项目左侧打开「插件仓库」。在「格式插件」中搜索名称或扩展名，点「运行样例」可直接对比插件自带的两份数据并查看 JSON。点「查看清单」可查看 ID、版本、接口版本、扩展名、输入上限、能力和启用状态。插件开关影响当前历史库中的所有项目，重启有效。开关不改变原件、保存方式或导出结果。
 
 | 插件 ID | 默认状态 | 启用后 | 停用后 |
 | --- | --- | --- | --- |
@@ -28,27 +32,30 @@ async function inspect(client: FormatPluginAPI = api) {
 
 | TypeScript | Tauri 命令 | 结果 |
 | --- | --- | --- |
+| pickFormatPlugin() | pick_format_plugin | 弹出文件选择器，返回 PluginCandidate 或 null |
+| installFormatPlugin(sha256) | install_format_plugin | 确认选择的包，安装或更新后返回 PluginInfo |
+| uninstallFormatPlugin(id) | uninstall_format_plugin | 仅限已安装的外部插件 |
 | listFormatPlugins() | list_format_plugins | PluginInfo[] |
 | setFormatPluginEnabled(id, enabled) | set_format_plugin_enabled | 更新后的 PluginInfo |
 | testFormatPlugin(id) | test_format_plugin | 使用内置样例产生 FileDiff，无需启用 |
 | previewFile(projectId, source, path) | preview_file | 历史 FilePreview |
 | diffFile(projectId, versionA, versionB, path) | diff_file | 指定相对路径的 FileDiff |
 
-只有注册表内的 ID 可以调用。source 为版本或安全备份，path 使用项目内相对路径。格式插件停用后，读取调用回到原有通用路径。界面会清除预览和比较缓存。
+启停和样例运行仅接受已注册或已安装的 ID。source 为版本或安全备份，path 使用项目内相对路径。格式插件停用后，读取调用回到原有通用路径。界面会清除预览和比较缓存。
 
-## 在源码中接入解析器
+## 在源码中接入内置解析器
 
 1. 在 crates/lfvm-core/src/formats 下添加解析模块，定义符合 `Extract = fn(&[u8]) -> Result<Vec<DocumentBlock>, String>` 的函数。参考 tsv.rs。按原始顺序返回 Heading、Paragraph 或 Row，不读项目路径，限制输出规模。
 2. 在 formats.rs 声明模块，向 formats/catalog.rs 的 FORMATS 添加唯一 ID、扩展名、名称、字节上限、默认状态、函数和两份有变化的内置样例。宿主负责内容校验、比较和渲染。
 3. 添加界面中文说明，运行 `cargo test --locked -p lfvm-core --test plugins` 并重新构建。改变公开类型时用 `cargo test -p lfvm-desktop --lib export_bindings` 刷新绑定。
 
-接口 v1 仅随主程序编译。插件是受信任的 Rust 代码，没有为第三方二进制提供沙箱。当前无远程下载、独立安装或任意脚本执行入口。
+内置解析器随主程序编译，外部解析器使用单独的 Wasm ABI。
 
 ## 已实现的 DOCX 首版
 
 在时间地图选中版本，打开「查看文件」并选中 .docx。也可以选两个版本进行比较，切换「对比」「A 原文」「B 原文」和「只看改动」。比较按段落、常见标题和普通表格行进行，替换一块显示为删除旧块和插入新块。文件变化但提取结果相同时单独提示。A、B 原文指提取到的内容。精确排版、图片、批注、嵌套表格和修订历史未还原。
 
-当前内置注册表位于 crates/lfvm-core/src/formats/catalog.rs。按扩展名查找解析器，读取并校验对象，在内存中处理 DOCX 的 word/document.xml。仅支持 UTF-8 主文档。压缩文件上限 20 MiB，包内条目最多 2048，正文 XML 上限 4 MiB，最多 5000 块。不可处理时保留文件变化和原因。预览和比较不会写回原件。第三方插件安装和独立仓库仍在规划中。
+当前内置注册表位于 crates/lfvm-core/src/formats/catalog.rs。按扩展名查找解析器，读取并校验对象，在内存中处理 DOCX 的 word/document.xml。仅支持 UTF-8 主文档。压缩文件上限 20 MiB，包内条目最多 2048，正文 XML 上限 4 MiB，最多 5000 块。不可处理时保留文件变化和原因。预览和比较不会写回原件。
 
 运行 `cargo test --locked -p lfvm-core --test docx` 可验证历史预览、正反向比较、单侧缺失、仅加粗、异常输入及逐字节导出。下文为扩展规划，包含尚未实现的能力。
 
@@ -73,9 +80,9 @@ async function inspect(client: FormatPluginAPI = api) {
 4. DOCX 读取包内主文档及受支持的内部关系。按文档顺序解析标题、段落、表格，合并同一段中的文字片段，保留换行和制表符。先用标题路径和相同段落当锚点，再对相邻变更做段内比较。避免只因字体拆分产生误报。重复段落或表格行无法可靠匹配时展示删除和新增。
 5. 后续若加入历史全文检索，复用 extract 的结果，按项目、对象哈希、插件版本和解析选项缓存。默认按需处理，索引需用户开启，可单独清理，清理项目时一并删除。
 
-## 仓库怎样发布
+## 远程仓库发布规划（尚未实现）
 
-先把官方解析器放在主仓库随应用发布。第二个格式验证接口后，再建立独立的 lfvm-plugins 仓库，包含目录清单、每个插件的源码、样例、预期结果和兼容性测试。第三方包开放前实现隔离运行环境，优先评估受限 WASM。内置 Rust 代码与第三方扩展的信任边界不同。
+先把官方解析器放在主仓库随应用发布。第二个格式验证接口后，再建立独立的 lfvm-plugins 仓库，包含目录清单、每个插件的源码、样例、预期结果和兼容性测试。本地外部包已使用受限 Wasm 解释器。内置 Rust 代码与第三方扩展的信任边界不同。
 
 - 清单声明插件 ID、版本、宿主接口版本、支持格式、能力、权限、包摘要和签名。安装前检查兼容性、签名和摘要。支持离线导入、停用、回滚及卸载。多插件冲突时显示当前选择并允许切换。
 - 默认离线，目录更新与文件解析分开。插件只得到当前对象的受限字节流，不传真实路径、数据库句柄或其他项目。禁止网络、外部链接加载、宏、任意文件访问及执行命令。宿主只渲染经过校验的结构化数据。

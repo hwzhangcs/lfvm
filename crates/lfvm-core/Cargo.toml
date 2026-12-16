@@ -28,6 +28,9 @@ specta = { workspace = true, optional = true }
 specta-typescript = { workspace = true, optional = true }
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 roxmltree = "0.21.3"
+wasmi = { version = "1", default-features = false, features = ["std"] }
+semver = "1"
 
 [dev-dependencies]
 tempfile.workspace = true
+wat = "1"
