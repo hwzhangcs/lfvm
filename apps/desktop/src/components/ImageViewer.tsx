@@ -62,7 +62,7 @@ export function ImageBox({
   const style =
     zoom === null
       ? { maxWidth: "100%", maxHeight: boxHeight - 16, objectFit: "contain" as const }
-      : { width: (width * zoom) / 100, height: (height * zoom) / 100, maxWidth: "none" };
+      : { width: (width * zoom) / 100, height: (height * zoom) / 100, maxWidth: "none", flexShrink: 0 };
   return (
     <div
       style={{

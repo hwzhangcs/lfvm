@@ -134,11 +134,7 @@ export function ProjectLayout() {
         />
       </aside>
       <main className="lf-main">
-        {project?.incomplete && (
-          <div style={{ padding: "16px 28px 0" }}>
-            <IncompleteBanner projectId={projectId} incomplete={project.incomplete} />
-          </div>
-        )}
+        <IncompleteBanner projectId={projectId} incomplete={Boolean(project?.incomplete)} />
         {overview.isLoading ? (
           <div style={{ padding: 28 }}>
             <Skeleton active paragraph={{ rows: 6 }} />
