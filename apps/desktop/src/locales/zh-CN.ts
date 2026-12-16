@@ -44,7 +44,7 @@ export const zhCN = {
     subtitle: "每个加入的文件夹就是一个项目，可以随时保存版本、回到过去。",
     addedOn: (when: string) => `${when} 加入`,
     emptyTitle: "还没有项目",
-    dropTile: "把文件夹拖到窗口里也可以加入",
+    dropTile: "点击添加，或拖入文件夹",
     more: "更多操作",
     incomplete: "有未完成的操作需要处理",
     name: "项目",
@@ -196,6 +196,9 @@ export const zhCN = {
     clearSlot: "清除",
   },
   compare: {
+    changesOnly: "只看改动",
+    inserted: (count: number) => `新增 ${count} 行`,
+    deleted: (count: number) => `删除 ${count} 行`,
     title: "版本比较",
     swap: "交换 A、B",
     scope: "只比较文件夹",

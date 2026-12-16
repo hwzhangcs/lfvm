@@ -116,8 +116,8 @@ export function ProjectListPage() {
           <div>
             <h1>{t.home.greeting(new Date().getHours())}</h1>
             <p>{t.home.tagline}</p>
+            {list.length > 0 && addButton}
           </div>
-          {list.length > 0 && addButton}
         </div>
         {!inDesktop && <Alert type="info" showIcon title={t.app.browserOnly} />}
         {projects.error && <Alert type="error" showIcon title={errorMessage(projects.error)} />}
@@ -151,10 +151,10 @@ export function ProjectListPage() {
                     onRemove={() => confirmRemove(p)}
                   />
                 ))}
-                <div className="lf-dropzone">
+                <button type="button" className="lf-dropzone" disabled={!inDesktop} onClick={pick}>
                   <FolderAddOutlined className="lf-dropzone-icon" />
                   {t.projects.dropTile}
-                </div>
+                </button>
               </div>
             </section>
           </>

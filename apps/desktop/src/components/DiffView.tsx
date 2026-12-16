@@ -1,4 +1,4 @@
-import { Alert, Col, Empty, Flex, Row, Tag, Typography, theme } from "antd";
+import { Alert, Checkbox, Col, Empty, Flex, Row, Tag, Typography, theme } from "antd";
 import { useMemo, useState } from "react";
 import { type DiffLine, type FileDiff, type ImageSide, imageUrl } from "../api";
 import { t } from "../locales/zh-CN";
@@ -14,6 +14,11 @@ export function DiffView({ projectId, diff, height = 480 }: { projectId: string;
 
 function TextDiffView({ diff, height }: { diff: Extract<FileDiff, { kind: "text" }>; height: number }) {
   const { token } = theme.useToken();
+  const [changesOnly, setChangesOnly] = useState(false);
+  const changes = useMemo(() => diff.lines.filter((l) => l.tag === "insert" || l.tag === "delete"), [diff.lines]);
+  const inserted = useMemo(() => changes.reduce((count, l) => count + Number(l.tag === "insert"), 0), [changes]);
+  const visibleLines = changesOnly && changes.length ? changes : diff.lines;
+  const rowHeight = 24;
   const width = useMemo(() => String(diff.lines.length).length * 9 + 12, [diff.lines.length]);
   const bg = (l: DiffLine) =>
     l.tag === "insert" ? token.colorSuccessBg : l.tag === "delete" ? token.colorErrorBg : "transparent";
@@ -23,12 +28,21 @@ function TextDiffView({ diff, height }: { diff: Extract<FileDiff, { kind: "text"
     flex: "none",
     textAlign: "right" as const,
     paddingRight: 6,
-    color: token.colorTextQuaternary,
+    color: token.colorTextTertiary,
     userSelect: "none" as const,
   };
 
   return (
     <Flex vertical gap={8}>
+      {changes.length > 0 && (
+        <Flex gap={8} wrap align="center">
+          <Tag color="green">{t.compare.inserted(inserted)}</Tag>
+          <Tag color="red">{t.compare.deleted(changes.length - inserted)}</Tag>
+          <Checkbox checked={changesOnly} onChange={(e) => setChangesOnly(e.target.checked)}>
+            {t.compare.changesOnly}
+          </Checkbox>
+        </Flex>
+      )}
       <Flex gap={8} wrap>
         {diff.encoding_a && <Tag>A：{diff.encoding_a}</Tag>}
         {diff.encoding_b && <Tag>B：{diff.encoding_b}</Tag>}
@@ -50,14 +64,26 @@ function TextDiffView({ diff, height }: { diff: Extract<FileDiff, { kind: "text"
           }}
         >
           <VirtualRows
-            items={diff.lines}
-            height={height}
+            key={String(changesOnly)}
+            rowHeight={rowHeight}
+            items={visibleLines}
+            height={Math.min(height, visibleLines.length * rowHeight + 14)}
             render={(l) => (
-              <div style={{ display: "flex", whiteSpace: "pre", lineHeight: "20px", background: bg(l) }}>
+              <div
+                style={{
+                  display: "flex",
+                  whiteSpace: "pre",
+                  lineHeight: `${rowHeight}px`,
+                  minWidth: "max-content",
+                  background: bg(l),
+                }}
+              >
                 <span style={num}>{l.old_no ?? ""}</span>
                 <span style={num}>{l.new_no ?? ""}</span>
                 <span style={{ width: 16, flex: "none", userSelect: "none" }}>{sign(l)}</span>
-                <Typography.Text style={{ fontFamily: "inherit", fontSize: "inherit" }}>{l.text}</Typography.Text>
+                <Typography.Text style={{ fontFamily: "inherit", fontSize: "inherit", lineHeight: "inherit" }}>
+                  {l.text}
+                </Typography.Text>
               </div>
             )}
           />
