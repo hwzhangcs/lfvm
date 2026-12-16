@@ -2,11 +2,13 @@ import { Alert, Checkbox, Col, Empty, Flex, Row, Tag, Typography, theme } from "
 import { useMemo, useState } from "react";
 import { type DiffLine, type FileDiff, type ImageSide, imageUrl } from "../api";
 import { t } from "../locales/zh-CN";
+import { DocumentDiff } from "./DocumentView";
 import { ImageBox, ZoomControl } from "./ImageViewer";
 import { VirtualRows } from "./VirtualRows";
 
-/** 单个文件的内容差异：文本逐行、图片并排、其他类型说明原因（SRS 3.3.2.2 第 3～5 步）。 */
+/** 单个文件的内容差异：文档分块、文本逐行、图片并排、其他类型说明原因（SRS 3.3.2.2 第 3～5 步）。 */
 export function DiffView({ projectId, diff, height = 480 }: { projectId: string; diff: FileDiff; height?: number }) {
+  if (diff.kind === "document") return <DocumentDiff diff={diff} height={height} />;
   if (diff.kind === "text") return <TextDiffView diff={diff} height={height} />;
   if (diff.kind === "image") return <ImageCompare projectId={projectId} a={diff.a} b={diff.b} height={height} />;
   return <Alert type="info" showIcon title={t.compare.degraded} description={diff.reason} />;

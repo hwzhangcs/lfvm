@@ -2,7 +2,7 @@
 //!
 //! - 文件级：按相对路径列出 A→B 的新增、删除、内容修改和“文件↔文件夹”类型变化；
 //!   内容是否修改以 SHA-256 判断，仅修改时间变化不算修改；B 保存时被排除的路径标为“因排除未纳入”；
-//! - 内容级：文本按行比较（换行符差异单独提示），PNG/JPEG 并排显示，其他类型只显示状态。
+//! - 内容级：文本按行比较（换行符差异单独提示），PNG/JPEG 并排显示，DOCX 分块比较，其他类型只显示状态。
 
 use std::time::{Duration, Instant};
 
@@ -114,9 +114,19 @@ pub enum FileDiff {
         notes: Vec<String>,
     },
     /// 一侧不存在时为 null。
-    Image { a: Option<ImageSide>, b: Option<ImageSide> },
+    Image {
+        a: Option<ImageSide>,
+        b: Option<ImageSide>,
+    },
     /// 只显示文件级状态，并说明原因。
-    Unsupported { reason: String },
+    Unsupported {
+        reason: String,
+    },
+    Document {
+        format: String,
+        changes: Vec<crate::formats::BlockChange>,
+        file_changed: bool,
+    },
 }
 
 impl Core {
@@ -168,6 +178,9 @@ impl Core {
             return Err(CoreError::new(ErrorCode::NotFound, "两个版本中都没有这个文件").with_path(path));
         }
         let store = ObjectStore::new(&self.project_store_dir(project_id));
+        if let Some(format) = crate::formats::find(path) {
+            return Ok(format.compare(&store, fa.as_deref(), fb.as_deref()));
+        }
         Ok(diff_objects(&store, fa.as_deref(), fb.as_deref()))
     }
 }

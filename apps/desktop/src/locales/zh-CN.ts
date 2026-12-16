@@ -195,6 +195,18 @@ export const zhCN = {
     restoreHint: "用这个版本替换项目文件夹中的内容，写入前会先创建安全备份。",
     clearSlot: "清除",
   },
+  document: {
+    scope: "仅显示正文段落和普通表格行，省略版式、图片、批注及复杂结构。",
+    empty: "没有可显示的正文",
+    same: "文件有变化，已提取的正文和表格行相同。",
+    before: "A 原文",
+    after: "B 原文",
+    changes: "对比",
+    inserted: (n: number) => `新增 ${n} 块`,
+    deleted: (n: number) => `删除 ${n} 块`,
+    legend: "每个段落或表格行算一块。修改按删除旧块、插入新块显示。",
+    blank: "空段落",
+  },
   compare: {
     changesOnly: "只看改动",
     inserted: (count: number) => `新增 ${count} 行`,

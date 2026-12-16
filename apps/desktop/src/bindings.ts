@@ -132,6 +132,13 @@ export type BackupUsage = {
 	protected: string | null,
 };
 
+export type BlockChange = {
+	tag: LineTag,
+	old_no: number | null,
+	new_no: number | null,
+	block: DocumentBlock,
+};
+
 export type ChangeCounts = {
 	/**  新增、修改、删除的文件数（不含文件夹）。 */
 	added: number,
@@ -251,6 +258,8 @@ export type DirChild = {
 	excluded: boolean,
 };
 
+export type DocumentBlock = { kind: "paragraph"; text: string } | { kind: "heading"; text: string } | { kind: "row"; cells: string[] };
+
 /**  版本清单、备份清单中的条目类型。 */
 export type EntryType = "file" | "directory";
 
@@ -308,7 +317,7 @@ notes: string[] } |
 /**  一侧不存在时为 null。 */
 { kind: "image"; a: ImageSide | null; b: ImageSide | null } | 
 /**  只显示文件级状态，并说明原因。 */
-{ kind: "unsupported"; reason: string };
+{ kind: "unsupported"; reason: string } | { kind: "document"; format: string; changes: BlockChange[]; file_changed: boolean };
 
 export type FilePreview = {
 	path: string,
@@ -528,7 +537,7 @@ export type PreviewContent = { kind: "text"; text: string; encoding: string } |
 /**  图片经预览协议加载：`lfvm-preview://localhost/<project_id>/<hash>` */
 { kind: "image"; hash: string; info: ImageInfo } | 
 /**  不显示内容，给出原因。 */
-{ kind: "unsupported"; reason: string };
+{ kind: "unsupported"; reason: string } | { kind: "document"; format: string; blocks: DocumentBlock[] };
 
 export type PreviousProject = {
 	project_id: string,
