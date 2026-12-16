@@ -1,6 +1,7 @@
 //! LFVM 测试工具。
 //!
 //! ```text
+//! lfvm-tools demo [--out 记录.md] [--keep] [--pace-ms 500]    功能回归演示
 //! lfvm-tools gen <目录> [--scale 1.0]              生成数据集 D1（1000 个文件，标准 1 GiB）
 //! lfvm-tools bench <工作目录> <D1 目录> [--skip-d1] [--out 记录.md]
 //!                                                  性能测试 P-05～P-09、P-11，每项 3 次
@@ -12,6 +13,7 @@
 
 mod bench;
 mod datasets;
+mod demo;
 mod stress;
 
 use std::path::PathBuf;
@@ -50,8 +52,9 @@ fn emit(out: Option<String>, text: &str) {
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let pos: Vec<&String> = args.iter().filter(|a| !a.starts_with("--")).collect();
-    let usage = "用法：lfvm-tools gen|bench|stress …（详见源码 tools/lfvm-tools/src/main.rs）";
+    let usage = "用法：lfvm-tools demo|gen|bench|stress …（详见源码 tools/lfvm-tools/src/main.rs）";
     let result = match pos.first().map(|s| s.as_str()) {
+        Some("demo") => demo::cli(&args[1..]),
         Some("gen") => {
             let Some(dir) = pos.get(1) else {
                 eprintln!("{usage}");
